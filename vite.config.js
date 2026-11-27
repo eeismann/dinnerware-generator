@@ -126,6 +126,7 @@ function downloadsWriterPlugin() {
 
 export default defineConfig({
     base: './',
+    optimizeDeps: { include: ['react', 'react-dom/client', 'react/jsx-runtime'] },
     plugins: [downloadsWriterPlugin()],
     build: {
         outDir: 'dist',

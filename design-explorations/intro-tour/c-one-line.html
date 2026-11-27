@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intro tour · C · One line</title>
+<style>
+/* Intro tour explorations: shared frame (DialKit tokens, faux dashboard, review bar, footer) */
+
+:root {
+    --dk-page-bg: #171717;
+    --dk-glass-bg: #212121;
+    --dk-surface: rgba(255, 255, 255, 0.05);
+    --dk-surface-hover: rgba(255, 255, 255, 0.1);
+    --dk-text-root: #ffffff;
+    --dk-text-label: rgba(255, 255, 255, 0.7);
+    --dk-text-tertiary: rgba(255, 255, 255, 0.4);
+    --dk-border: rgba(255, 255, 255, 0.1);
+    --dk-border-hover: rgba(255, 255, 255, 0.2);
+    --dk-focus-ring: rgba(255, 255, 255, 0.6);
+    --dk-radius: 8px;
+    --dk-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    --dk-font: system-ui, -apple-system, 'SF Pro Display', sans-serif;
+    --serif: ui-serif, 'New York', Georgia, serif;
+    --rounded: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+
+    --c-dinnerware: #1ABCFE;
+    --c-vessel: #A259FF;
+    --c-vessel-v2: #00A6A6;
+    --c-handle: #FF2AD4;
+    --c-castform: #C45C26;
+    --c-stackedmold: #D9A21B;
+
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+[data-mode="light"] {
+    --dk-page-bg: #ededed;
+    --dk-glass-bg: #fafafa;
+    --dk-surface: rgba(0, 0, 0, 0.04);
+    --dk-surface-hover: rgba(0, 0, 0, 0.08);
+    --dk-text-root: #000000;
+    --dk-text-label: rgba(0, 0, 0, 0.6);
+    --dk-text-tertiary: rgba(0, 0, 0, 0.38);
+    --dk-border: rgba(0, 0, 0, 0.1);
+    --dk-border-hover: rgba(0, 0, 0, 0.2);
+    --dk-focus-ring: rgba(0, 0, 0, 0.55);
+    --dk-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--dk-page-bg);
+    color: var(--dk-text-label);
+    font-family: var(--dk-font);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Faux dashboard behind the dialog ---------- */
+
+.faux-dash {
+    position: fixed;
+    inset: 0;
+    padding: 64px 32px 32px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-auto-rows: 180px;
+    gap: 16px;
+    filter: blur(3px);
+    pointer-events: none;
+}
+
+.faux-dash span {
+    border-radius: 12px;
+    background: var(--dk-surface);
+}
+
+.faux-dash::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: 48px;
+    border-bottom: 1px solid var(--dk-border);
+}
+
+.scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+[data-mode="light"] .scrim { background: rgba(0, 0, 0, 0.18); }
+
+/* ---------- Review bar (not part of the design) ---------- */
+
+.review-bar {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: 50;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px;
+    transform: translateX(-50%);
+    border: 1px solid var(--dk-border);
+    border-radius: 10px;
+    background: var(--dk-glass-bg);
+    box-shadow: var(--dk-shadow);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.review-bar a,
+.review-bar button {
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dk-text-label);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.review-bar a:hover,
+.review-bar button:hover { background: var(--dk-surface-hover); }
+
+.review-bar a[aria-current="page"] {
+    background: var(--dk-surface-hover);
+    color: var(--dk-text-root);
+}
+
+.review-bar hr {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    border: 0;
+    background: var(--dk-border);
+}
+
+/* ---------- Dialog frame ---------- */
+
+.stage {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 64px 16px 16px;
+}
+
+.tour {
+    position: relative;
+    width: min(880px, 100%);
+    height: min(580px, calc(100vh - 88px));
+    display: grid;
+    grid-template-rows: 1fr auto;
+    overflow: hidden;
+    border: 1px solid var(--dk-border);
+    border-radius: 18px;
+    background: var(--dk-glass-bg);
+    box-shadow: var(--dk-shadow);
+    color: var(--dk-text-label);
+}
+
+.tour-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 5;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--dk-radius);
+    background: transparent;
+    color: var(--dk-text-tertiary);
+    cursor: pointer;
+}
+
+.tour-close:hover { background: var(--dk-surface-hover); color: var(--dk-text-root); }
+.tour-close svg { width: 18px; height: 18px; }
+
+/* Footer: progress track + Back / Next */
+.tour-foot {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px 14px 24px;
+}
+
+.progress {
+    flex: 1;
+    display: flex;
+    gap: 4px;
+    max-width: 260px;
+    margin-right: auto;
+}
+
+.progress button {
+    position: relative;
+    flex: 1;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.progress button::before,
+.progress button::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 9px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--dk-border-hover);
+}
+
+.progress button::after {
+    background: var(--dk-text-root);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.5s var(--ease-out);
+}
+
+.progress button.done::after,
+.progress button.on::after { transform: scaleX(1); }
+
+.btn {
+    height: 34px;
+    min-width: 96px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--dk-radius);
+    background: var(--dk-surface);
+    color: var(--dk-text-label);
+    font: 500 13px var(--dk-font);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.btn:hover { background: var(--dk-surface-hover); color: var(--dk-text-root); }
+
+.btn-primary {
+    min-width: 140px;
+    background: var(--dk-text-root);
+    color: var(--dk-glass-bg);
+}
+
+.btn-primary:hover { background: var(--dk-text-root); color: var(--dk-glass-bg); opacity: 0.88; }
+
+:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--dk-focus-ring); }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.pc-app-icon { flex: none; }
+
+@media (max-width: 640px) {
+    .tour-foot { padding-left: 16px; }
+    .progress { max-width: 72px; }
+    .btn { min-width: 0; flex: 1; }
+    .btn-primary { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+</style>
+<style>
+    /* C · One line. Drawn in the View settings' Line Art style (scripts/ui/viewerStyle.js):
+       paper-filled forms, a constant 1.4 px ink outline, 1 px ink crease lines at rims and feet,
+       no shading, hairline grid. Ink #f2f2f2 on paper #141414 (dark), #111 on #fff (light).
+       Forms are real profiles revolved in a gentle perspective, and one animation loop drives
+       every value, so each step eases out of the last one in either direction. */
+
+    .tour { height: min(624px, calc(100vh - 88px)); }
+
+    .one {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) 182px;
+        min-height: 0;
+    }
+
+    .scene {
+        position: relative;
+        min-height: 0;
+        margin: 8px 8px 0;
+        border-radius: 12px;
+        background: var(--paper);
+        overflow: hidden;
+        --ink: #f2f2f2;
+        --paper: #141414;
+    }
+
+    [data-mode="light"] .scene { --ink: #111111; --paper: #ffffff; }
+
+    .scene svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .scene path, .scene line, .scene circle, .scene rect {
+        vector-effect: non-scaling-stroke;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .sil { stroke: var(--ink); stroke-width: 1.4; }
+    .crease { stroke: var(--ink); stroke-width: 1; }
+    .construct { stroke: var(--ink); stroke-width: 0.75; opacity: 0.22; }
+    .grid { stroke: var(--ink); stroke-width: 0.75; opacity: 0.14; }
+    .axis-line { stroke-width: 1; opacity: 0.8; }
+    .paper { fill: var(--paper) !important; stroke: none; }
+    .dot { fill: var(--ink) !important; stroke: none; }
+    .knob { fill: var(--paper) !important; stroke: var(--ink); stroke-width: 1; }
+    .panel { fill: color-mix(in srgb, var(--ink) 5%, var(--paper)) !important; stroke: none; }
+
+    .scene text {
+        font-family: var(--dk-font);
+        font-size: 11px;
+        font-weight: 450;
+        letter-spacing: 0.01em;
+        fill: color-mix(in srgb, var(--ink) 70%, transparent);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .scene text.dim { fill: color-mix(in srgb, var(--ink) 42%, transparent); }
+    .scene text.strong { fill: var(--ink); font-weight: 500; }
+
+    /* ---------- Copy (fixed height, so the scene above never changes size) ---------- */
+
+    .copy {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+        gap: 40px;
+        padding: 22px 32px 0;
+        overflow: hidden;
+    }
+
+    .copy h2 {
+        margin: 0 0 10px;
+        font-size: 28px;
+        font-weight: 500;
+        letter-spacing: -0.028em;
+        line-height: 1.08;
+        color: var(--dk-text-root);
+        text-wrap: balance;
+    }
+
+    .copy p {
+        margin: 0;
+        max-width: 36ch;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--dk-text-label);
+    }
+
+    .copy .note { margin-top: 10px; font-size: 12.5px; color: var(--dk-text-tertiary); }
+
+    .cols {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 22px;
+        margin: 4px 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .cols li {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 10px;
+        border-top: 1px solid var(--dk-border);
+    }
+
+    .cols b {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--dk-text-root);
+    }
+
+    .cols b i {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--tool, var(--dk-text-tertiary));
+    }
+
+    .cols span { font-size: 12px; line-height: 1.5; color: var(--dk-text-tertiary); }
+
+    /* Copy settles in line by line: a short rise out of a soft blur */
+    .copy .in {
+        opacity: 0;
+        filter: blur(6px);
+        transform: translateY(6px);
+        animation: settle 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        animation-delay: calc(var(--d, 0) * 70ms + 80ms);
+    }
+
+    .copy.leaving .in { animation: leave 0.18s ease-in forwards; }
+
+    @keyframes settle { to { opacity: 1; filter: blur(0); transform: none; } }
+    @keyframes leave { from { opacity: 1; filter: blur(0); transform: none; } to { opacity: 0; filter: blur(4px); transform: translateY(-4px); } }
+
+    @media (max-width: 720px) {
+        .one { grid-template-rows: minmax(0, 1fr) 260px; }
+        .copy { grid-template-columns: 1fr; gap: 12px; }
+        .cols { grid-template-columns: 1fr; gap: 8px; }
+    }
+</style>
+</head>
+<body>
+<p class="no-js-note" id="noJsNote">This preview needs JavaScript. Open it from the dev server:
+    <a href="http://localhost:5179/design-explorations/intro-tour/">localhost:5179/design-explorations/intro-tour/</a>
+    (run <code>npm run dev -- --port 5179</code>), or open the file in Chrome.</p>
+<script>document.getElementById('noJsNote').remove();</script>
+<script>
+window.store = (() => { try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return localStorage; } catch { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); } }; } })();
+</script>
+<div class="stage">
+    <section class="tour" role="dialog" aria-modal="true" aria-labelledby="oneTitle">
+        <button class="tour-close" type="button" aria-label="Close the intro tour"></button>
+        <div class="one">
+            <div class="scene" aria-hidden="true">
+                <svg viewBox="0 0 800 330" preserveAspectRatio="xMidYMid meet">
+                    <g id="cards"></g>
+                    <g id="gridArt"></g>
+                    <g id="world">
+                        <g id="app">
+                            <rect class="paper" x="96" y="10" width="608" height="304" rx="10"/>
+                            <rect class="crease" x="96" y="10" width="608" height="304" rx="10" style="opacity:.35"/>
+                            <line class="grid" x1="96" y1="40" x2="704" y2="40" style="opacity:.3"/>
+                            <text class="strong" x="114" y="29">Everyday mug</text>
+                            <text x="672" y="29" text-anchor="end">File</text>
+                            <path class="crease" style="opacity:.6" d="M679 24l3.5 3.5l3.5-3.5"/>
+                            <rect class="panel" x="540" y="54" width="150" height="150" rx="8"/>
+                            <g id="dials"></g>
+                            <g transform="translate(128 278)">
+                                <path class="crease" style="opacity:.7" d="M0 -12l11 6v13l-11 6l-11-6v-13z M0 1l11-7 M0 1v12 M0 1l-11-7"/>
+                            </g>
+                        </g>
+                        <g id="formG">
+                            <g id="floor">
+                                <path id="grid" class="grid"/>
+                                <path id="axX" class="axis-line" style="stroke:#E5484D"/>
+                                <path id="axY" class="axis-line" style="stroke:#30A46C"/>
+                                <path id="axZ" class="axis-line" style="stroke:#3E63DD"/>
+                            </g>
+                            <line id="axis" class="construct" stroke-dasharray="2 4"/>
+                            <path id="fill" class="paper"/>
+                            <path id="construct" class="construct"/>
+                            <path id="sweep" class="construct"/>
+                            <path id="crease" class="crease"/>
+                            <path id="sil" class="sil"/>
+                            <path id="rimFill" class="paper"/>
+                            <path id="rim" class="crease"/>
+                            <path id="half" class="sil"/>
+                            <g id="pens"></g>
+                            <path id="handleFill" class="paper"/>
+                            <path id="handleO" class="sil"/>
+                            <path id="handleI" class="sil"/>
+                            <g id="cast"></g>
+                            <g id="stack"></g>
+                            <path id="ghost" class="crease"/>
+                        </g>
+                    </g>
+                    <g id="labels"></g>
+                </svg>
+            </div>
+            <div class="copy" id="copy" aria-live="polite"></div>
+        </div>
+    </section>
+</div>
+<script>
+// Copy of the line icons from scripts/dashboard/appIcons.js, as a classic script so the
+// explorations open straight from disk (file://) as well as from the dev server.
+(function () {
+const APP_COLORS = {
+    dinnerware: {
+        base: '#1ABCFE',
+        light: '#B7F1FF',
+        mid: '#159FD6',
+        dark: '#0B6FA2'
+    },
+    handle: {
+        base: '#FF2AD4',
+        light: '#FFD1F4',
+        mid: '#D70FB4',
+        dark: '#A8007F'
+    },
+    vessel: {
+        base: '#A259FF',
+        light: '#E6D6FF',
+        mid: '#7B3FE4',
+        dark: '#5B2FA8'
+    },
+    'vessel-v2': {
+        base: '#00A6A6',
+        light: '#C9F7F5',
+        mid: '#0E8F91',
+        dark: '#06686B'
+    },
+    'vessel-v3': {
+        base: '#009B8A',
+        light: '#C4F5EC',
+        mid: '#0D847A',
+        dark: '#065C54'
+    },
+    castform: {
+        base: '#C45C26',
+        light: '#FFE0C2',
+        mid: '#A84D1F',
+        dark: '#6F2D10'
+    },
+    stackedmold: {
+        base: '#D9A21B',
+        light: '#FFF0C2',
+        mid: '#B8860B',
+        dark: '#7A5806'
+    }
+};
+function svg(size, body, extraAttrs = '') {
+    return `
+        <svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" ${extraAttrs}>
+            ${body}
+        </svg>
+    `;
+}
+function lineIcon(appType, size) {
+    const color = APP_COLORS[appType].base;
+    const common = 'stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"';
+    const soft = 'opacity="0.62"';
+    const dot = 'fill="currentColor" stroke="none"';
+    const attrs = `class="pc-app-icon pc-app-icon-line" style="color: ${color};"`;
+
+    if (appType === 'handle') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M13.5 14.8c0-2.4 2-4.4 4.4-4.4h9.2c2.4 0 4.4 2 4.4 4.4v17.6c0 3.3-2.7 6-6 6h-6c-3.3 0-6-2.7-6-6V14.8z"/>
+                <path d="M31.5 18h3.3c4.9 0 8.1 3.2 8.1 8s-3.2 8-8.1 8h-3.3"/>
+                <path d="M31.5 22.6h3c2.2 0 3.6 1.4 3.6 3.4s-1.4 3.4-3.6 3.4h-3"/>
+                <path d="M17.4 16.5h10.2" ${soft}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'vessel') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M18.6 10.8h10.8"/>
+                <path d="M18.6 10.8c0 3.1 2.1 5.2 2.1 8c0 1.6-0.8 3-2.4 4.4c-2.8 2.4-4.3 5.5-4.3 9.6v1.5c0 2.7 2.2 4.9 4.9 4.9h10.2c2.7 0 4.9-2.2 4.9-4.9v-1.5c0-4.1-1.5-7.2-4.3-9.6c-1.6-1.4-2.4-2.8-2.4-4.4c0-2.8 2.1-4.9 2.1-8"/>
+                <path d="M18.2 24.7h11.6" ${soft}/>
+                <path d="M16.2 32.2h15.6" ${soft}/>
+                <path d="M20.7 15.8c2.1 0.9 4.5 0.9 6.6 0" ${soft}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'vessel-v2' || appType === 'vessel-v3') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M10.6 39.5V8.5" stroke-dasharray="3 4" ${soft}/>
+                <path d="M10.6 39.5c5.4-1 7.4-4.4 6.2-8.6c-1.3-4.5 2.6-9.7 12-13.5"/>
+                <circle cx="10.6" cy="39.5" r="2.2" ${dot}/>
+                <circle cx="16.8" cy="30.9" r="2.2" ${dot}/>
+                <circle cx="28.8" cy="17.4" r="2.2" ${dot}/>
+                <path d="M33.8 7.3l7.4 7.4l-7.6 7.6l-7.4-7.4z"/>
+                <path d="M28.9 20.1l-2.7 6l6-2.7"/>
+                <path d="M31.2 12.4l7.2 7.2" ${soft}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'stackedmold') {
+        // Stacked plaster cylinder: footer, rings and collar with a cavity
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M10 10.5h28v28H10z"/>
+                <path d="M10 17.5h28M10 26h28M10 33h28"/>
+                <path d="M19.5 10.5v7c0 2.6-3 5.5-3 9.2c0 3.4 2.2 5.4 3.6 6.3M28.5 10.5v7c0 2.6 3 5.5 3 9.2c0 3.4-2.2 5.4-3.6 6.3" ${soft}/>
+                <circle cx="13.6" cy="17.5" r="1.6" ${dot}/>
+                <circle cx="34.4" cy="26" r="1.6" ${dot}/>
+                <circle cx="13.6" cy="33" r="1.6" ${dot}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'castform') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M9.4 17c0-2 1.6-3.6 3.6-3.6h6.3v21.2H13c-2 0-3.6-1.6-3.6-3.6V17z"/>
+                <path d="M28.7 13.4H35c2 0 3.6 1.6 3.6 3.6v14c0 2-1.6 3.6-3.6 3.6h-6.3V13.4z"/>
+                <path d="M19.3 13.4h9.4"/>
+                <path d="M19.3 34.6h9.4"/>
+                <ellipse cx="24" cy="38" rx="11.2" ry="4"/>
+                <ellipse cx="24" cy="38" rx="6.3" ry="2.1" ${soft}/>
+                <circle cx="19.3" cy="22" r="1.7" ${dot}/>
+                <circle cx="28.7" cy="22" r="1.7" ${dot}/>
+                <circle cx="19.3" cy="29" r="1.7" ${dot}/>
+                <circle cx="28.7" cy="29" r="1.7" ${dot}/>
+            </g>
+        `, attrs);
+    }
+
+    return svg(size, `
+        <g fill="none" ${common}>
+            <path d="M8.6 30.1c0 4.1 6.9 7.4 15.4 7.4s15.4-3.3 15.4-7.4"/>
+            <ellipse cx="24" cy="30.1" rx="15.4" ry="6.7"/>
+            <ellipse cx="24" cy="30.1" rx="8.2" ry="3.2" ${soft}/>
+            <path d="M16.5 16.9c0 3.4 3.4 6.1 7.5 6.1s7.5-2.7 7.5-6.1"/>
+            <path d="M16.5 16.9c0-3.1 3.4-5.6 7.5-5.6s7.5 2.5 7.5 5.6"/>
+            <path d="M16.5 16.9v4.1c0 3.4 3.4 6.1 7.5 6.1s7.5-2.7 7.5-6.1v-4.1"/>
+            <path d="M35.6 22.1h2.5c2.5 0 4.4 1.8 4.4 4s-1.9 4-4.4 4h-2.3" ${soft}/>
+        </g>
+    `, attrs);
+}
+window.PCIcons = { lineIcon };
+})();
+</script>
+<script>
+// Intro tour explorations: shared copy, icons, review chrome and the step controller.
+// Classic script (no modules) so the pages also open straight from disk. Load icons.js first.
+(function () {
+
+const TOOLS = {
+    dinnerware: { name: 'Dinnerware Set', color: '#1ABCFE', text: 'Plates, bowls, mugs, tumblers and saucers that share one style, with per-item overrides.' },
+    vessel: { name: 'Vessel', color: '#A259FF', text: 'A vessel built section by section, from lip and neck down to waist and foot.' },
+    'vessel-v2': { name: 'Bezier Vessel', color: '#00A6A6', text: 'Draw a profile with pen points and bezier handles, and it revolves into the form.' },
+    handle: { name: 'Mug Handle', color: '#FF2AD4', text: 'A handle fitted to a Dinnerware mug or a Bezier Vessel, ready to join to the body.' },
+    castform: { name: 'Cast Form', color: '#C45C26', text: 'A four-part slip-casting mold with registration keys and a slip well.' },
+    stackedmold: { name: 'Stacked Mold', color: '#D9A21B', text: 'PLA casting units you pour plaster into. The plaster pieces stack into one cylindrical mold.' }
+};
+
+const FORM_TOOLS = ['dinnerware', 'vessel', 'vessel-v2'];
+const BUILD_TOOLS = ['handle', 'castform', 'stackedmold'];
+
+const FEATURES = {
+    dials: { name: 'Dials on the right', text: 'Drag a dial or type a value. The preview updates as you go, and your work saves automatically.' },
+    dock: { name: 'View dock, lower left', text: 'Click a face of the cube to snap the view, or drag it to orbit. Expand it for view options and light or dark appearance.' },
+    file: { name: 'File menu, top right', text: 'Save the project, export STL files for printing, or save a project file to keep or share.' },
+    cards: { name: 'Project cards', text: 'Click a card to open it. Hover for more: duplicate it, send a form to Cast Form or Stacked Mold, or delete it.' },
+    import: { name: 'Import', text: 'Bring in a project file with the Import button, or drop it anywhere on this page.' },
+    device: { name: 'Saved on this device', text: 'Projects live in this browser. Save project files from a tool’s File menu to back them up or move them to another computer.' }
+};
+
+const STEPS = [
+    { key: 'welcome', title: 'Welcome to Playground Ceramics', short: 'Welcome',
+      lede: 'Design ceramic forms with parametric dials, then export watertight STL files for FDM printing. Molds for slip casting come from the same forms.',
+      note: 'Everything runs in your browser. There is no account, and projects are saved on this device.' },
+    { key: 'forms', title: 'Start with a form', short: 'Forms',
+      lede: 'Three tools make the ceramic pieces themselves.', tools: FORM_TOOLS },
+    { key: 'build', title: 'Add handles and molds', short: 'Handles & molds',
+      lede: 'These tools build on a form you have already made, or on an STL or OBJ file.', tools: BUILD_TOOLS },
+    { key: 'inside', title: 'Inside a generator', short: 'Generators',
+      lede: 'Every tool is laid out the same way.', features: ['dials', 'dock', 'file'] },
+    { key: 'projects', title: 'Your projects', short: 'Projects',
+      lede: 'This dashboard is home base for everything you make.', features: ['cards', 'import', 'device'] }
+];
+
+const icon = (app, size = 28) => window.PCIcons.lineIcon(app, size);
+
+const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const OPTIONS = [
+    ['a-specimen.html', 'A · Specimen'],
+    ['b-wheel.html', 'B · Wheel'],
+    ['c-one-line.html', 'C · One line'],
+    ['d-transit.html', 'D · Transit map']
+];
+
+/** Faux dashboard, scrim and the review bar that switches options and mode. */
+function mountReviewChrome() {
+    const mode = store.getItem('pc_tour_explore_mode') || 'dark';
+    document.documentElement.dataset.mode = mode;
+
+    const dash = document.createElement('div');
+    dash.className = 'faux-dash';
+    dash.innerHTML = '<span></span>'.repeat(12);
+    const scrim = document.createElement('div');
+    scrim.className = 'scrim';
+    document.body.prepend(dash, scrim);
+
+    const here = location.pathname.split('/').pop();
+    const bar = document.createElement('nav');
+    bar.className = 'review-bar';
+    bar.setAttribute('aria-label', 'Review options');
+    bar.innerHTML = `
+        <a href="./">Overview</a><hr>
+        ${OPTIONS.map(([href, label]) => `<a href="${href}" ${href === here ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+        <hr><button type="button" data-act="mode">${mode === 'dark' ? 'Light' : 'Dark'}</button>
+        <button type="button" data-act="replay">Replay</button>`;
+    document.body.append(bar);
+    bar.addEventListener('click', (event) => {
+        const act = event.target.closest('[data-act]')?.dataset.act;
+        if (act === 'mode') {
+            const next = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark';
+            store.setItem('pc_tour_explore_mode', next);
+            document.documentElement.dataset.mode = next;
+            event.target.textContent = next === 'dark' ? 'Light' : 'Dark';
+        } else if (act === 'replay') {
+            location.reload();
+        }
+    });
+}
+
+const CLOSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>';
+
+/** Footer markup shared by every option. */
+const footerHtml = () => `
+    <div class="tour-foot">
+        <div class="progress" role="tablist" aria-label="Tour steps">
+            ${STEPS.map((s, i) => `<button type="button" role="tab" data-step="${i}" aria-label="Step ${i + 1}: ${s.title}"></button>`).join('')}
+        </div>
+        <button class="btn" type="button" data-nav="back">Skip</button>
+        <button class="btn btn-primary" type="button" data-nav="next">Next</button>
+    </div>`;
+
+/**
+ * Wire Back / Next / progress / arrow keys. Calls onChange(step, prev) after each move.
+ * Returns { go, get step }.
+ */
+function createStepper(root, onChange) {
+    let step = 0;
+    const back = root.querySelector('[data-nav="back"]');
+    const next = root.querySelector('[data-nav="next"]');
+    const bars = [...root.querySelectorAll('.progress [data-step]')];
+
+    function paint() {
+        back.textContent = step === 0 ? 'Skip' : 'Back';
+        next.textContent = step === STEPS.length - 1 ? 'Create a project' : 'Next';
+        bars.forEach((b, i) => {
+            b.classList.toggle('on', i === step);
+            b.classList.toggle('done', i < step);
+            b.setAttribute('aria-selected', String(i === step));
+        });
+    }
+
+    function go(i) {
+        const target = Math.max(0, Math.min(STEPS.length - 1, i));
+        if (target === step) return;
+        const prev = step;
+        step = target;
+        paint();
+        onChange(step, prev);
+    }
+
+    back.addEventListener('click', () => (step === 0 ? location.reload() : go(step - 1)));
+    // Last step: open the dashboard's project selector (dashboard.html?new=1)
+    next.addEventListener('click', () => {
+        if (step < STEPS.length - 1) return go(step + 1);
+        try { localStorage.setItem('pc_intro_tour_seen_v1', '1'); } catch { /* snapshot */ }
+        location.href = new URL('../../dashboard.html?new=1', location.href).href;
+    });
+    root.querySelector('.progress').addEventListener('click', (event) => {
+        const bar = event.target.closest('[data-step]');
+        if (bar) go(Number(bar.dataset.step));
+    });
+    root.querySelector('.tour-close')?.addEventListener('click', () => location.reload());
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight') go(step + 1);
+        else if (event.key === 'ArrowLeft') go(step - 1);
+    });
+
+    paint();
+    onChange(step, -1);
+    next.focus();
+    return { go, get step() { return step; } };
+}
+
+/** Tiny tween helper: animates t 0→1 with an ease and calls update(t). Returns cancel(). */
+function tween(duration, update, ease = (t) => 1 - Math.pow(1 - t, 3)) {
+    if (prefersReducedMotion()) { update(1); return () => {}; }
+    const start = performance.now();
+    let raf = 0;
+    const frame = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        update(ease(t));
+        if (t < 1) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;
+
+window.TourKit = { TOOLS, FORM_TOOLS, BUILD_TOOLS, FEATURES, STEPS, icon, prefersReducedMotion, mountReviewChrome, CLOSE_SVG, footerHtml, createStepper, tween, lerp };
+})();
+</script>
+<script>
+    const { STEPS, TOOLS, FEATURES, mountReviewChrome, footerHtml, createStepper, CLOSE_SVG, prefersReducedMotion } = window.TourKit;
+
+    mountReviewChrome();
+    const tour = document.querySelector('.tour');
+    tour.querySelector('.tour-close').innerHTML = CLOSE_SVG;
+    tour.insertAdjacentHTML('beforeend', footerHtml());
+
+    const $ = (id) => document.getElementById(id);
+    const CX = 400, B = 262;                    // axis x, base y
+    const RM = prefersReducedMotion();
+    const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+    const f = (n) => n.toFixed(1);
+
+    // ---------- Profiles: six points, foot to lip, as [radius, height] ----------
+    const SHAPES = {
+        vessel: [[44, 0], [70, 22], [94, 80], [72, 152], [34, 194], [44, 214]],
+        bowl:   [[48, 0], [56, 7], [96, 34], [128, 72], [146, 104], [150, 112]],
+        bezier: [[52, 0], [60, 8], [64, 58], [60, 116], [78, 170], [108, 202]],
+        mug:    [[52, 0], [58, 5], [61, 34], [63, 92], [64, 132], [64, 142]],
+        mugB:   [[52, 0], [60, 5], [76, 36], [80, 82], [68, 124], [64, 142]],
+        plate:  [[62, 0], [68, 4], [118, 9], [158, 14], [182, 21], [190, 24]],
+        tumbler:[[46, 0], [50, 3], [52, 40], [56, 90], [60, 128], [62, 136]],
+        cup:    [[34, 0], [40, 5], [58, 26], [70, 50], [76, 68], [78, 72]]
+    };
+
+    // Catmull-Rom through the profile points, sampled
+    function sample(pts, per = 16) {
+        const e = [pts[0], ...pts, pts[pts.length - 1]];
+        const out = [];
+        for (let i = 1; i < e.length - 2; i++) {
+            const [p0, p1, p2, p3] = [e[i - 1], e[i], e[i + 1], e[i + 2]];
+            for (let s = 0; s < per; s++) {
+                const t = s / per, t2 = t * t, t3 = t2 * t;
+                out.push([0, 1].map((j) => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t
+                    + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3)));
+            }
+        }
+        out.push(pts[pts.length - 1]);
+        return out;
+    }
+
+    const rAt = (S, y) => {
+        if (y <= S[0][1]) return S[0][0];
+        for (let i = 1; i < S.length; i++) {
+            if (S[i][1] >= y) {
+                const [r0, y0] = S[i - 1], [r1, y1] = S[i];
+                return r0 + (r1 - r0) * ((y - y0) / Math.max(1e-6, y1 - y0));
+            }
+        }
+        return S[S.length - 1][0];
+    };
+
+    // Gentle perspective from above: ellipses open up lower down (the eye looks more steeply
+    // onto them) and sit a little narrower, so verticals converge slightly toward the floor.
+    let TILT = 1; // > 1 looks down more steeply (the step 1 floor of dinnerware)
+    const kAt = (y) => (0.27 - y * 0.00052) * TILT;
+    const sc = (y) => 1 + (y - 120) * 0.0003;
+    const P = (r, t, y) => [CX + r * sc(y) * Math.cos(t), B - y + r * sc(y) * Math.sin(t) * kAt(y)];
+    const poly = (pts) => (pts.length < 2 ? '' : `M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}`);
+    const arc = (r, y, a, b, n = 64) => {
+        const out = [];
+        for (let i = 0; i <= n; i++) out.push(P(r, a + (b - a) * (i / n), y));
+        return out;
+    };
+    const shift = (pts, ox, oy) => pts.map(([x, y]) => [x + ox, y + oy]);
+
+    // ---------- Form in line art: outline (sil), crease lines, paper fill ----------
+    const formSvg = (F) => `<path class="paper" d="${F.fill}"/><path class="crease" d="${F.crease}"/><path class="sil" d="${F.sil}"/>`
+        + `<path class="paper" d="${F.rimFill}"/><path class="crease" d="${F.rim}"/>`;
+    function formPaths(pts, rev = 1) {
+        const S = sample(pts);
+        const top = S[S.length - 1], foot = S[0], h = top[1];
+        const A = rev * Math.PI;
+        const out = { S, h };
+        out.half = `M${CX} ${B}L${S.map(([r, y]) => P(r, 0, y).map(f).join(' ')).join('L')}`;
+        if (rev <= 0.001) return { ...out, sil: '', crease: '', fill: '', rimFill: '', rim: '', construct: '', sweep: '' };
+
+        const inner = Math.max(top[0] - 4.5, 3);
+        out.sil = poly(S.map(([r, y]) => P(r, 0, y))) + (rev >= 0.999 ? poly(S.map(([r, y]) => P(r, Math.PI, y))) : '');
+        out.crease = poly(arc(foot[0], 0, 0, A));
+        // The opening is drawn last, filled with paper: seen from above you look into the
+        // piece, so the rim hides the foot and the far wall (a plate becomes its rim and well)
+        out.rimFill = rev >= 0.999 ? `${poly(arc(top[0], h, 0, Math.PI * 2))}Z` : '';
+        out.rim = poly(arc(top[0], h, 0, A)) + poly(arc(top[0], h, 0, -A))
+            + poly(arc(inner, h, 0, A)) + poly(arc(inner, h, 0, -A));
+        if (h < 40 && rev >= 0.999) out.rim += poly(arc(pts[2][0], pts[2][1], 0, Math.PI * 2)); // plate well
+
+        out.fill = rev < 0.5 ? '' : `${poly([
+            ...S.map(([r, y]) => P(r, 0, y)),
+            ...arc(top[0], h, 0, -Math.PI),
+            ...S.slice().reverse().map(([r, y]) => P(r, Math.PI, y)),
+            ...arc(foot[0], 0, Math.PI, 0)
+        ])}Z`;
+
+        // construction lines while the profile sweeps round: rings and trailing meridians
+        let construct = [0.22, 0.44, 0.66, 0.86].map((k) => poly(arc(rAt(S, h * k), h * k, 0, A))).join('');
+        for (let j = 1; j < 8; j++) {
+            const t = (j * Math.PI) / 8;
+            if (t < A) construct += poly(S.map(([r, y]) => P(r, t, y)));
+        }
+        out.construct = construct;
+        out.sweep = rev < 0.999 ? poly(S.map(([r, y]) => P(r, A, y))) : '';
+        return out;
+    }
+
+    // Squared handle (Hasami-style): an outer and an inner edge, each arm meeting the wall
+    function handlePaths(S, h) {
+        const yT = h * 0.76, yB = h * 0.3, t = 9;
+        let rMax = 0;
+        S.forEach(([r, y]) => { if (y >= yB && y <= yT) rMax = Math.max(rMax, r * sc(y)); });
+        const wall = (y) => P(rAt(S, y), 0, y)[0] - 0.3;
+        const Y1 = B - yT, Y2 = B - yB;
+        const xo = CX + rMax + 46, xi = xo - t;
+        const outer = `M${f(wall(yT + t / 2))} ${f(Y1 - t / 2)}H${f(xo - 16)}Q${f(xo)} ${f(Y1 - t / 2)} ${f(xo)} ${f(Y1 - t / 2 + 16)}V${f(Y2 + t / 2 - 16)}Q${f(xo)} ${f(Y2 + t / 2)} ${f(xo - 16)} ${f(Y2 + t / 2)}H${f(wall(yB - t / 2))}`;
+        const inner = `M${f(wall(yT - t / 2))} ${f(Y1 + t / 2)}H${f(xi - 7)}Q${f(xi)} ${f(Y1 + t / 2)} ${f(xi)} ${f(Y1 + t / 2 + 7)}V${f(Y2 - t / 2 - 7)}Q${f(xi)} ${f(Y2 - t / 2)} ${f(xi - 7)} ${f(Y2 - t / 2)}H${f(wall(yB + t / 2))}`;
+        return { outer, inner, xo, mid: (Y1 + Y2) / 2 };
+    }
+
+    // One mold piece: an annular sector between heights y0 and y1, moved by (ox, oy).
+    // Returns its outline (silhouette verticals), crease lines and a paper fill.
+    function sector(ta, tb, rOut, rIn, y0, y1, ox = 0, oy = 0) {
+        const d = Math.PI / 180, a = ta * d, b = tb * d, full = tb - ta >= 359;
+        const mv = (pts) => shift(pts, ox, oy);
+        let crease = poly(mv(arc(rOut, y1, a, b)));
+        if (rIn > 0) crease += poly(mv(arc(rIn, y1, a, b)));
+        if (!full) for (const t of [a, b]) crease += poly(mv([P(rIn, t, y1), P(rOut, t, y1)]));
+        let sil = '';
+        [a, b, 0, Math.PI].filter((t) => t >= a - 1e-6 && t <= b + 1e-6 && Math.sin(t) >= -1e-6).forEach((t) => {
+            const edge = poly(mv([P(rOut, t, y0), P(rOut, t, y1)]));
+            if (Math.abs(Math.sin(t)) < 1e-6) sil += edge; else crease += edge;
+        });
+        const fa = Math.max(a, 0), fb = Math.min(b, Math.PI);
+        if (fb > fa) sil += poly(mv(arc(rOut, y0, fa, fb)));
+        const face = `${poly(mv([...arc(rOut, y1, a, b), ...arc(rOut, y0, b, a)]))}Z`;
+        const lid = full
+            ? `${poly(mv(arc(rOut, y1, 0, Math.PI * 2)))}Z`
+            : `${poly(mv([...arc(rOut, y1, a, b), ...arc(rIn, y1, b, a)]))}Z`;
+        return { sil, crease, fill: face + lid };
+    }
+    const pieces = (list) => list.map((pc) =>
+        `<path class="paper" d="${pc.fill}"/><path class="crease" d="${pc.crease}"/><path class="sil" d="${pc.sil}"/>`).join('');
+
+    function moldSize(S, h) {
+        let rMax = 0;
+        S.forEach(([r]) => { rMax = Math.max(rMax, r); });
+        return { Rm: rMax + 28, yTop: h + 20, well: S[S.length - 1][0] * 0.85 };
+    }
+
+    // Cast Form: three wall pieces at 120° and a foot, pushed out radially by e (back to front)
+    function castPaths(S, h, e) {
+        const { Rm, yTop, well } = moldSize(S, h);
+        const piece = (ta, tb, c) => {
+            const t = (c * Math.PI) / 180;
+            const lift = c === 270 ? e * 0.35 : 0;
+            return sector(ta, tb, Rm, well, 0, yTop, e * Math.cos(t), e * Math.sin(t) * kAt(yTop / 2) - lift);
+        };
+        return [piece(210, 330, 270), sector(0, 360, Rm, 0, -14, 0, 0, e * 0.7), piece(90, 210, 150), piece(-30, 90, 30)];
+    }
+
+    // Stacked Mold: footer, two rings and a collar, lifted apart by e (bottom band first)
+    function stackPaths(S, h, e) {
+        const { Rm, yTop, well } = moldSize(S, h);
+        const cuts = [-14, h * 0.28, h * 0.56, h * 0.84, yTop];
+        const out = [];
+        for (let i = 0; i < 4; i++) {
+            const y1 = cuts[i + 1];
+            out.push(sector(0, 360, Rm, i === 3 ? well : rAt(S, Math.min(y1, h)), cuts[i], y1, 0, -i * e * 16));
+        }
+        return out;
+    }
+
+    // ---------- Animated values ----------
+    const V = {
+        shape: SHAPES.vessel.map((p) => [...p]), profile: 1, pens: 0, rev: 0, axis: 0,
+        handle: 0, castA: 0, cExp: 1, stackA: 0, sExp: 1, app: 0, place: 0, card: 0, cards: 0,
+        dial: 0.45, live: 0, grid: 1, hero: 0, intro: 0
+    };
+    let penSel = 2; // the one selected pen point (its handles are the only ones shown)
+    const io = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const out = (t) => 1 - Math.pow(1 - t, 4);
+    const mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => mix(v, b[i], t)) : a + (b - a) * t);
+
+    let anims = [];
+    let clock = performance.now();
+    function to(key, target, dur = 900, delay = 0, ease = io) {
+        if (RM) { dur = 1; delay = Math.min(delay, 1); }
+        anims.push({ key, target, dur, start: clock + delay, ease, from: null });
+    }
+    function setNow(key, value) {
+        anims = anims.filter((a) => a.key !== key);
+        V[key] = value;
+    }
+
+    let timers = [];
+    const later = (ms, fn) => timers.push(setTimeout(fn, RM ? 0 : ms));
+
+    // Draw a stroke on by its real length (pathLength is unreliable with non-scaling strokes)
+    function drawOn(el, t) {
+        if (t >= 0.999) { el.style.strokeDasharray = ''; return; }
+        const len = el.getTotalLength();
+        el.style.strokeDasharray = `${f(len * t)} ${f(len + 2)}`;
+    }
+
+    // ---------- Labels (callouts with a hairline leader, or a caption) ----------
+    const labelEls = new Map();
+    function setLabels(list) {
+        const keep = new Set(list.map((l) => l.id));
+        for (const [id, el] of labelEls) {
+            if (!keep.has(id)) { to(`L${id}`, 0, 300); el.dataset.dying = '1'; }
+        }
+        list.forEach((l) => {
+            let el = labelEls.get(l.id);
+            if (!el) {
+                el = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                $('labels').append(el);
+                labelEls.set(l.id, el);
+                V[`L${l.id}`] = 0;
+            }
+            delete el.dataset.dying;
+            const end = l.anchor === 'end';
+            const color = l.color ? `style="fill:${l.color}"` : 'class="dot"';
+            el.innerHTML = l.caption
+                ? `<circle cx="${l.x - l.w / 2 - 9}" cy="${l.y - 3.5}" r="2.5" ${color}/><text class="strong" x="${l.x - l.w / 2}" y="${l.y}">${l.text}</text>`
+                : `<circle cx="${f(l.x)}" cy="${f(l.y)}" r="2" ${color}/>
+                   <line class="crease" style="opacity:.4" x1="${f(l.x)}" y1="${f(l.y)}" x2="${f(l.lx)}" y2="${f(l.ly)}"/>
+                   <text class="strong" x="${f(l.lx + (end ? -6 : 6))}" y="${f(l.ly + 3.5)}" text-anchor="${end ? 'end' : 'start'}">${l.text}</text>
+                   ${l.sub ? `<text class="dim" x="${f(l.lx + (end ? -6 : 6))}" y="${f(l.ly + 17)}" text-anchor="${end ? 'end' : 'start'}">${l.sub}</text>` : ''}`;
+            to(`L${l.id}`, 1, 600, l.delay || 0, out);
+        });
+    }
+
+    // ---------- Dials and project cards ----------
+    const DIALS = ['Height', 'Belly', 'Rim'];
+    $('dials').innerHTML = DIALS.map((name, i) => {
+        const y = 82 + i * 42;
+        return `<text x="552" y="${y}">${name}</text>
+            <text id="dv${i}" class="strong" x="678" y="${y}" text-anchor="end"></text>
+            <line class="grid" style="opacity:.3" x1="552" y1="${y + 12}" x2="678" y2="${y + 12}"/>
+            <line id="df${i}" class="sil" x1="552" y1="${y + 12}" x2="600" y2="${y + 12}"/>
+            <circle id="dk${i}" class="knob" cx="600" cy="${y + 12}" r="3.5"/>`;
+    }).join('');
+
+    const CARD = { w: 196, h: 140, gap: 14, x0: 92, y0: 22 };
+    const cardXY = (i) => [CARD.x0 + (i % 3) * (CARD.w + CARD.gap), CARD.y0 + Math.floor(i / 3) * (CARD.h + 12)];
+    const CARDS = [
+        [null, 'Everyday mug', 'Dinnerware Set'],
+        ['bowl', 'Soup bowl', 'Dinnerware Set'],
+        ['vessel', 'Bud vase', 'Vessel'],
+        ['bezier', 'Tulip vase', 'Bezier Vessel'],
+        ['vessel', 'Bud vase mold', 'Cast Form', 'cast'],
+        ['bezier', 'Tulip vase mold', 'Stacked Mold', 'stack']
+    ];
+    $('cards').innerHTML = CARDS.map(([shape, name, tool, mold], i) => {
+        const [x, y] = cardXY(i);
+        let art = '';
+        if (shape) {
+            const F = formPaths(SHAPES[shape], 1);
+            const { Rm, yTop } = moldSize(F.S, F.h);
+            const w = mold ? Rm * 2.1 : 2.1 * Math.max(...F.S.map(([r]) => r));
+            const s = Math.min(150 / w, 74 / ((mold ? yTop + 14 : F.h) + 14));
+            const tx = x + CARD.w / 2 - CX * s, ty = y + (mold ? 84 : 90) - B * s;
+            const body = mold
+                ? `${pieces(mold === 'cast' ? castPaths(F.S, F.h, 0) : stackPaths(F.S, F.h, 0.35))}<path class="crease" style="opacity:.35" d="${F.sil + F.crease + F.rim}"/>`
+                : formSvg(F);
+            art = `<g transform="translate(${f(tx)} ${f(ty)}) scale(${s.toFixed(4)})">${body}</g>`;
+        }
+        return `<g data-card="${i}" style="opacity:0">
+            <rect class="panel" x="${x}" y="${y}" width="${CARD.w}" height="${CARD.h}" rx="10"/>
+            ${art}
+            <text class="strong" x="${x + 12}" y="${y + CARD.h - 24}">${name}</text>
+            <text class="dim" x="${x + 12}" y="${y + CARD.h - 10}">${tool}</text></g>`;
+    }).join('');
+    const cardEls = [...document.querySelectorAll('[data-card]')];
+
+    // ---------- Step 1: a floor of dinnerware, seen from higher up ----------
+    // Rows recede (smaller, higher, closer together); the vase in the middle row is the
+    // live form, which lifts out of its slot and becomes the first form of step 2.
+    const GRID_TILT = 1.75;
+    const GRID = [
+        ['plate', 'vessel', 'bowl', 'tumbler', 'bezier', 'plate', 'cup'],
+        ['bowl', 'mug', 'cup', 'vessel', 'plate', 'mug', 'tumbler'],
+        ['tumbler', 'plate', 'bezier', 'bowl', 'mug', 'cup', 'bowl']
+    ]; // back row first
+    const HERO = { r: 1, c: 3 };
+    const depthScale = (z) => 0.34 * (1 - z * 0.00058);
+    const rowZ = (r) => (GRID.length - 1 - r) * 330;
+    const floorY = (z) => 284 - z * 0.3;
+    const slot = (r, c) => {
+        const z = rowZ(r), s = depthScale(z);
+        return { x: CX + (c - 3) * 340 * s, y: floorY(z), s };
+    };
+    const heroSlot = slot(HERO.r, HERO.c);
+    const gridItems = [];
+    {
+        TILT = GRID_TILT;
+        let floor = '';
+        for (let k = 0; k <= 8; k++) {
+            const gx = (k - 4) * 340;
+            floor += poly([[CX + gx * depthScale(-165), floorY(-165)], [CX + gx * depthScale(825), floorY(825)]]);
+        }
+        for (const z of [-165, 165, 495, 825]) {
+            floor += poly([[CX - 1500 * depthScale(z), floorY(z)], [CX + 1500 * depthScale(z), floorY(z)]]);
+        }
+        let html = `<path id="gridFloor" class="grid" d="${floor}"/>`;
+        GRID.forEach((row, r) => row.forEach((name, c) => {
+            if (r === HERO.r && c === HERO.c) return;
+            const F = formPaths(SHAPES[name], 1);
+            let extra = '';
+            if (name === 'mug') {
+                const Hd = handlePaths(F.S, F.h);
+                extra = `<path class="paper" d="${Hd.outer}"/><path class="sil" d="${Hd.outer}"/><path class="sil" d="${Hd.inner}"/>`;
+            }
+            const i = gridItems.length;
+            const sl = slot(r, c);
+            const dist = Math.hypot((sl.x - heroSlot.x) / 400, (sl.y - heroSlot.y) / 140);
+            gridItems.push({ ...sl, dist: Math.min(1, dist) });
+            html += `<g data-g="${i}" style="opacity:0">${formSvg(F)}${extra}</g>`;
+        }));
+        $('gridArt').innerHTML = html;
+        TILT = 1;
+    }
+    const gridEls = [...document.querySelectorAll('[data-g]')];
+    const gridFloor = $('gridFloor');
+
+    // Floor grid in perspective (the viewport's hairline GridHelper)
+    // x narrows toward the back (negative z), so the floor recedes like the viewport's
+    const floorPt = (x, z) => [CX + x * sc(0) * (1 + z * 0.0016), B + z * kAt(0) * 1.3];
+    let gridD = '';
+    for (let v = -240; v <= 240; v += 60) {
+        gridD += poly([floorPt(v, -180), floorPt(v, 180)]);
+    }
+    for (let v = -180; v <= 180; v += 60) gridD += poly([floorPt(-240, v), floorPt(240, v)]);
+
+    // ---------- Render: every frame draws the whole scene from V ----------
+    const el = {};
+    ['ghost', 'fill', 'construct', 'sweep', 'crease', 'sil', 'rimFill', 'rim', 'half', 'pens', 'handleO', 'handleI', 'cast', 'stack', 'axis',
+     'app', 'formG', 'world', 'floor', 'grid', 'axX', 'axY', 'axZ'].forEach((id) => { el[id] = $(id); });
+    el.grid.setAttribute('d', gridD);
+    el.axX.setAttribute('d', poly([floorPt(0, 0), floorPt(240, 0)]));
+    el.axY.setAttribute('d', poly([floorPt(0, 0), floorPt(0, -180)]));
+    el.axZ.setAttribute('d', poly([[CX, B], [CX, B - 46]]));
+
+    function render(now) {
+        clock = now;
+        const done = [];
+        anims.sort((a, b) => a.start - b.start);
+        for (const a of anims) {
+            if (now < a.start) continue;
+            if (a.from === null) {
+                a.from = structuredClone(V[a.key]);
+                anims.forEach((o) => { if (o !== a && o.key === a.key && o.from !== null && o.start <= a.start) done.push(o); });
+            }
+            const t = clamp((now - a.start) / a.dur);
+            V[a.key] = mix(a.from, a.target, a.ease(t));
+            if (t >= 1) done.push(a);
+        }
+        if (done.length) anims = anims.filter((a) => !done.includes(a));
+
+        // live dial in the generator reshapes the mug
+        const dial = mix(V.dial, 0.5 + 0.42 * Math.sin(now / 900), V.live);
+        const shape = mix(V.shape, mix(SHAPES.mug, SHAPES.mugB, clamp(dial)), V.live);
+
+        TILT = mix(GRID_TILT, 1, V.hero);
+        const F = formPaths(shape, V.rev);
+        const ghost = Math.max(V.castA, V.stackA);
+
+        el.half.setAttribute('d', F.half);
+        drawOn(el.half, V.profile);
+        el.half.style.opacity = 1 - smooth(0.02, 0.2, V.rev);
+
+        el.sil.setAttribute('d', F.sil);
+        el.crease.setAttribute('d', F.crease);
+        el.rim.setAttribute('d', F.rim);
+        el.rimFill.setAttribute('d', F.rimFill);
+        el.sil.style.opacity = el.crease.style.opacity = el.rim.style.opacity = el.rimFill.style.opacity = 1 - ghost;
+        el.fill.setAttribute('d', F.fill);
+        el.fill.style.opacity = smooth(0.7, 1, V.rev) * (1 - ghost);
+        const building = smooth(0, 0.04, V.rev) * (1 - smooth(0.82, 1, V.rev));
+        el.construct.setAttribute('d', F.construct);
+        el.construct.style.opacity = 0.22 * building;
+        el.sweep.setAttribute('d', F.sweep);
+        el.sweep.style.opacity = 0.5 * building;
+
+        el.axis.setAttribute('x1', CX); el.axis.setAttribute('x2', CX);
+        el.axis.setAttribute('y1', B + 14); el.axis.setAttribute('y2', B - F.h - 26);
+        el.axis.style.opacity = V.axis * 0.3;
+
+        // pen points along the right-hand profile; only the selected one shows its handles
+        if (V.pens > 0.01) {
+            const pts = shape;
+            const sel = pts[penSel];
+            const prev = pts[Math.max(0, penSel - 1)], next = pts[Math.min(pts.length - 1, penSel + 1)];
+            const reach = smooth(0.6, 1, V.pens);
+            const tr = (next[0] - prev[0]) / 3.2 * reach, ty = (next[1] - prev[1]) / 3.2 * reach;
+            const [sx, sy] = P(sel[0], 0, sel[1]);
+            const [h1x, h1y] = P(sel[0] - tr, 0, sel[1] - ty), [h2x, h2y] = P(sel[0] + tr, 0, sel[1] + ty);
+            const anchors = pts.map((p, i) => {
+                const [x, y] = P(p[0], 0, p[1]);
+                const o = clamp(V.pens * (pts.length + 2) - i);
+                return i === penSel
+                    ? `<rect class="dot" style="opacity:${o}" x="${f(x - 3.5)}" y="${f(y - 3.5)}" width="7" height="7"/>`
+                    : `<rect class="knob" style="opacity:${o}" x="${f(x - 2.5)}" y="${f(y - 2.5)}" width="5" height="5"/>`;
+            }).join('');
+            el.pens.innerHTML = `<g style="opacity:${reach}">
+                    <line class="crease" style="opacity:.55" x1="${f(h1x)}" y1="${f(h1y)}" x2="${f(h2x)}" y2="${f(h2y)}"/>
+                    <circle class="knob" cx="${f(h1x)}" cy="${f(h1y)}" r="3"/><circle class="knob" cx="${f(h2x)}" cy="${f(h2y)}" r="3"/></g>
+                ${anchors}`;
+            el.pens.style.opacity = 1;
+        } else {
+            el.pens.style.opacity = 0;
+        }
+
+        // handle
+        const Hd = handlePaths(F.S, F.h);
+        el.handleO.setAttribute('d', Hd.outer);
+        el.handleI.setAttribute('d', Hd.inner);
+        drawOn(el.handleO, V.handle);
+        drawOn(el.handleI, V.handle);
+        el.handleO.style.opacity = el.handleI.style.opacity = V.handle > 0.001 ? 1 - ghost : 0;
+
+        // molds, with the form inside as faint ghost edges (the viewer's ghost style)
+        el.cast.innerHTML = V.castA > 0.01 ? pieces(castPaths(F.S, F.h, V.cExp * 36)) : '';
+        el.cast.style.opacity = V.castA;
+        el.stack.innerHTML = V.stackA > 0.01 ? pieces(stackPaths(F.S, F.h, V.sExp)) : '';
+        el.stack.style.opacity = V.stackA;
+        el.ghost.setAttribute('d', ghost > 0.01 ? F.sil + F.crease + F.rim : '');
+        el.ghost.style.opacity = ghost * 0.4;
+
+        // generator frame, floor grid, axes and dials
+        el.app.style.opacity = V.app;
+        el.floor.style.opacity = V.app;
+        if (V.app > 0.01) {
+            const vals = [[102, 0.62], [Math.round(56 + dial * 26), clamp(dial * 0.8 + 0.1)], [64, 0.48]];
+            vals.forEach(([v, frac], i) => {
+                const x = 552 + 126 * frac;
+                $(`dv${i}`).textContent = `${v} mm`;
+                $(`df${i}`).setAttribute('x2', f(x));
+                $(`dk${i}`).setAttribute('cx', f(x));
+            });
+        }
+
+        // placement: into the generator viewport, then the generator into card 0
+        const s1 = mix(1, 0.6, V.place);
+        const tx1 = mix(0, 306 - CX * 0.6, V.place), ty1 = mix(0, 250 - B * 0.6, V.place);
+        // step 1 floor: slow parallax drift; pieces fade outward from the vase as it lifts out
+        const g = V.grid, pan = Math.sin(now / 5200) * 22 * g;
+        const parallax = (s) => pan * (s / 0.34);
+        gridFloor.style.opacity = 0.14 * g * V.intro;
+        gridFloor.setAttribute('transform', `translate(${f(pan * 0.8)} 0)`);
+        gridItems.forEach((it, i) => {
+            const elG = gridEls[i];
+            const shown = clamp((V.intro - it.dist * 0.45) / 0.55);
+            const o = clamp((g - it.dist * 0.3) / 0.7) * shown;
+            elG.style.opacity = o;
+            if (o <= 0.001) return;
+            const push = 1 - g;
+            const s = it.s * (1 + push * 0.18);
+            const x = it.x + parallax(it.s) + (it.x - heroSlot.x) * push * 0.35;
+            const y = it.y + (it.y - heroSlot.y) * push * 0.35 + (1 - out(shown)) * 10;
+            elG.setAttribute('transform', `translate(${f(x - CX * s)} ${f(y - B * s)}) scale(${s.toFixed(4)})`);
+        });
+        const hs = heroSlot.s;
+        const htx = heroSlot.x + parallax(hs) - CX * hs, hty = heroSlot.y - B * hs + (1 - out(clamp(V.intro / 0.55))) * 10;
+        const sF = mix(hs, s1, V.hero);
+        el.formG.setAttribute('transform', `translate(${f(mix(htx, tx1, V.hero))} ${f(mix(hty, ty1, V.hero))}) scale(${sF.toFixed(4)})`);
+        el.formG.style.opacity = clamp(V.intro / 0.55);
+        const k2 = CARD.w / 608;
+        const s2 = mix(1, k2, V.card);
+        el.world.setAttribute('transform', `translate(${f(mix(0, CARD.x0 - 96 * k2, V.card))} ${f(mix(0, CARD.y0 + 6 - 10 * k2, V.card))}) scale(${s2.toFixed(4)})`);
+        cardEls[0].style.opacity = smooth(0.6, 1, V.card);
+        cardEls.slice(1).forEach((c, i) => {
+            const o = clamp((V.cards - i * 0.09) / 0.55);
+            c.style.opacity = o;
+            c.style.transform = `translateY(${f((1 - out(o)) * 8)}px)`;
+        });
+
+        for (const [id, g] of labelEls) {
+            const o = V[`L${id}`] ?? 0;
+            g.style.opacity = o;
+            if (g.dataset.dying && o <= 0.001) { g.remove(); labelEls.delete(id); delete V[`L${id}`]; }
+        }
+
+        requestAnimationFrame(render);
+    }
+
+    // ---------- Scenes ----------
+    const mugS = sample(SHAPES.mug), mugH = 142;
+    const mugHandle = handlePaths(mugS, mugH);
+    const mugMold = moldSize(mugS, mugH);
+
+    const base = (o = {}) => {
+        const d = { pens: 0, axis: 0, handle: 0, castA: 0, stackA: 0, app: 0, place: 0, card: 0, cards: 0, live: 0, grid: 0, hero: 1, intro: 1, ...o };
+        for (const k in d) to(k, d[k], k === 'place' || k === 'card' ? 1300 : 800);
+    };
+
+    const SCENES = [
+        // Welcome: a floor of dinnerware in line art, drifting slowly
+        (first) => {
+            base({ grid: 1, hero: 0 });
+            to('grid', 1, 1300, 0, io);
+            to('hero', 0, 1500, 0, io);
+            to('rev', 1, 600);
+            to('shape', SHAPES.vessel, 1000);
+            if (first) { setNow('grid', 1); setNow('hero', 0); setNow('intro', 0); to('intro', 1, 2200, 150, (t) => t); }
+            setLabels([]);
+        },
+        // Forms: the vase lifts out of the floor and becomes each form tool in turn
+        () => {
+            base();
+            to('grid', 0, 1300, 0, (t) => t);
+            to('hero', 1, 1700, 0, io);
+            to('rev', 1, 600);
+            to('shape', SHAPES.vessel, 900);
+            const order = [['vessel', 'vessel', 0, 2], ['bowl', 'dinnerware', 0, 2], ['bezier', 'vessel-v2', 1, 3]];
+            const showCap = (app, delay = 0) => setLabels([{
+                id: `cap-${app}`, caption: true, x: CX + 5, y: 318, w: TOOLS[app].name.length * 6.1,
+                text: TOOLS[app].name, color: TOOLS[app].color, delay
+            }]);
+            showCap('vessel', 1800);
+            let i = 0;
+            const next = () => {
+                i = (i + 1) % order.length;
+                const [shape, app, pens, sel] = order[i];
+                if (pens) penSel = sel;
+                to('shape', SHAPES[shape], 1500);
+                to('pens', pens, 900, pens ? 1100 : 0, out);
+                showCap(app, 500);
+                later(3600, next);
+            };
+            later(4200, next);
+        },
+        // Handles & molds: a mug gains a handle; a cast mold assembles and opens; a stacked mold lifts apart
+        () => {
+            base();
+            to('rev', 1, 900);
+            to('shape', SHAPES.mug, 1300);
+            if (V.castA < 0.05) setNow('cExp', 1);
+            if (V.stackA < 0.05) setNow('sExp', 1);
+            to('handle', 1, 1400, 900, io);
+            const right = CX + mugMold.Rm;
+            setLabels([{ id: 'handle', x: mugHandle.xo, y: mugHandle.mid, lx: mugHandle.xo + 62, ly: mugHandle.mid, text: 'Mug Handle', color: TOOLS.handle.color, delay: 1700 }]);
+            later(3600, () => {
+                to('handle', 0, 500);
+                to('castA', 1, 500);
+                to('cExp', 0, 1500, 100);
+                setLabels([{ id: 'cast', x: right + 12, y: B - 120, lx: right + 60, ly: B - 150, text: 'Cast Form', sub: 'three walls and a foot', color: TOOLS.castform.color, delay: 700 }]);
+            });
+            later(5800, () => to('cExp', 0.65, 1300));
+            later(7600, () => {
+                to('cExp', 0, 900);
+                to('castA', 0, 600, 700);
+                to('stackA', 1, 600, 900);
+                setNow('sExp', 1);
+                to('sExp', 0.45, 1600, 900);
+                setLabels([{ id: 'stack', x: right + 6, y: B - 74, lx: right + 60, ly: B - 104, text: 'Stacked Mold', sub: 'rings that stack', color: TOOLS.stackedmold.color, delay: 1300 }]);
+            });
+        },
+        // Generator: the mug drops into the viewport; the Belly dial reshapes it
+        () => {
+            base({ handle: 1, app: 1, place: 1 });
+            to('rev', 1, 600);
+            to('shape', SHAPES.mug, 900);
+            to('app', 1, 900, 150, out);
+            to('place', 1, 1400, 0, io);
+            to('live', 1, 1400, 1400);
+            setLabels([
+                { id: 'dials', x: 690, y: 128, lx: 724, ly: 128, text: 'Dials', delay: 1300 },
+                { id: 'file', x: 692, y: 26, lx: 724, ly: 58, text: 'File menu', delay: 1450 },
+                { id: 'dock', x: 116, y: 278, lx: 84, ly: 278, anchor: 'end', text: 'View dock', delay: 1600 }
+            ]);
+        },
+        // Projects: the generator shrinks into the first card; the others arrive
+        () => {
+            base({ handle: 1, app: 1, place: 1, card: 1, cards: 1 });
+            to('rev', 1, 600);
+            to('shape', SHAPES.mug, 900);
+            to('live', 0, 700);
+            to('dial', 0.45, 700);
+            to('card', 1, 1400, 50, io);
+            setNow('cards', 0);
+            to('cards', 1, 1500, 900, (t) => t);
+            setLabels([]);
+        }
+    ];
+
+    // ---------- Copy ----------
+    // Only tool rows carry a colour dot; feature rows stay flush left
+    const row = (name, text, color, d) => `<li class="in" style="--d:${d}${color ? `;--tool:${color}` : ''}"><b>${color ? '<i></i>' : ''}${name}</b><span>${text}</span></li>`;
+    function copyHtml(s) {
+        const side = s.key === 'welcome'
+            ? `<p class="in note" style="--d:2;margin:0">Six tools: ${Object.values(TOOLS).map((t) => t.name).join(', ')}.</p><p class="in note" style="--d:3">${s.note}</p>`
+            : `<ul class="cols">${(s.tools || s.features).map((k, i) => (s.tools
+                ? row(TOOLS[k].name, TOOLS[k].text, TOOLS[k].color, i + 2)
+                : row(FEATURES[k].name, FEATURES[k].text, '', i + 2))).join('')}</ul>`;
+        return `<div><h2 class="in" id="oneTitle" style="--d:0">${s.title}</h2><p class="in" style="--d:1">${s.lede}</p></div><div>${side}</div>`;
+    }
+
+    const copy = $('copy');
+    function go(step, prev) {
+        timers.forEach(clearTimeout); timers = [];
+        anims = anims.filter((a) => a.from !== null); // running moves finish their ease; scheduled ones are dropped
+        SCENES[step](prev < 0);
+        if (prev < 0) { copy.innerHTML = copyHtml(STEPS[step]); return; }
+        copy.classList.add('leaving');
+        setTimeout(() => { copy.classList.remove('leaving'); copy.innerHTML = copyHtml(STEPS[step]); }, 180);
+    }
+
+    requestAnimationFrame((now) => { clock = now; render(now); });
+    createStepper(tour, go);
+</script>
+</body>
+</html>

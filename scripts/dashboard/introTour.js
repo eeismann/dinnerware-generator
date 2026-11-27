@@ -6,11 +6,11 @@
  * are kept. Opens once on the first visit (remembered in localStorage) and
  * again from Settings → Intro Tour or the empty state.
  *
- * The drawing above the copy is one line-art scene that carries through every
- * step (introTourScene.js); it only animates while the tour is open.
+ * The product demonstration above the copy retains its window across steps.
+ * Its React / StageShow runtime loads only when the tour opens.
  */
 
-import { createTourScene, TOOL_INFO } from './introTourScene.js';
+import { TOOL_INFO } from './introTourScene.js';
 
 // v2: the line-art tour; bumping the key shows it once more to everyone who saw v1
 const SEEN_KEY = 'pc_intro_tour_seen_v2';
@@ -77,9 +77,7 @@ export function initIntroTour({ onCreateProject } = {}) {
             <button class="tour-close" type="button" id="tourClose" aria-label="Close the intro tour">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
             </button>
-            <div class="tour-scene" aria-hidden="true">
-                <svg viewBox="0 0 800 330" preserveAspectRatio="xMidYMid meet"></svg>
-            </div>
+            <div class="tour-product-scene" aria-hidden="true" inert></div>
             <div class="tour-copy" id="tourCopy" aria-live="polite"></div>
             <div class="tour-foot">
                 <div class="tour-dots" id="tourDots" role="tablist" aria-label="Tour steps"></div>
@@ -90,7 +88,8 @@ export function initIntroTour({ onCreateProject } = {}) {
     document.body.appendChild(modal);
 
     const $ = (id) => modal.querySelector(`#${id}`);
-    const scene = createTourScene(modal.querySelector('.tour-scene svg'));
+    let scene = null;
+    let demoModule = null;
     let step = 0;
     let returnFocus = null;
 
@@ -98,7 +97,7 @@ export function initIntroTour({ onCreateProject } = {}) {
     dots.innerHTML = STEPS.map((s, i) =>
         `<button type="button" class="tour-dot" role="tab" data-step="${i}" aria-label="Step ${i + 1}: ${s.title}"></button>`).join('');
 
-    function render(first = false) {
+    function render() {
         const last = step === STEPS.length - 1;
         $('tourCopy').innerHTML = copyHtml(STEPS[step]);
         $('tourBack').textContent = step === 0 ? 'Skip' : 'Back';
@@ -108,12 +107,20 @@ export function initIntroTour({ onCreateProject } = {}) {
             d.classList.toggle('done', i < step);
             d.setAttribute('aria-selected', String(i === step));
         });
-        scene.show(step, first);
+        if (scene) scene.show(step);
+        else {
+            demoModule ??= import('./intro-demo/index.jsx');
+            demoModule.then(({ createIntroDemo }) => {
+                if (modal.style.display === 'none') return;
+                scene ??= createIntroDemo(modal.querySelector('.tour-product-scene'));
+                scene.show(step);
+            });
+        }
     }
 
     function close() {
         modal.style.display = 'none';
-        scene.stop();
+        scene?.stop();
         try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode */ }
         document.removeEventListener('keydown', onKey);
         returnFocus?.focus?.();
@@ -136,9 +143,7 @@ export function initIntroTour({ onCreateProject } = {}) {
         returnFocus = document.activeElement;
         step = at;
         modal.style.display = 'flex';
-        scene.reset();
-        scene.start();
-        render(true);
+        render();
         document.addEventListener('keydown', onKey);
         $('tourNext').focus();
     }

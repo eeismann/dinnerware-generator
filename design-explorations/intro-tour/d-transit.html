@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intro tour · D · Transit map</title>
+<style>
+/* Intro tour explorations: shared frame (DialKit tokens, faux dashboard, review bar, footer) */
+
+:root {
+    --dk-page-bg: #171717;
+    --dk-glass-bg: #212121;
+    --dk-surface: rgba(255, 255, 255, 0.05);
+    --dk-surface-hover: rgba(255, 255, 255, 0.1);
+    --dk-text-root: #ffffff;
+    --dk-text-label: rgba(255, 255, 255, 0.7);
+    --dk-text-tertiary: rgba(255, 255, 255, 0.4);
+    --dk-border: rgba(255, 255, 255, 0.1);
+    --dk-border-hover: rgba(255, 255, 255, 0.2);
+    --dk-focus-ring: rgba(255, 255, 255, 0.6);
+    --dk-radius: 8px;
+    --dk-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    --dk-font: system-ui, -apple-system, 'SF Pro Display', sans-serif;
+    --serif: ui-serif, 'New York', Georgia, serif;
+    --rounded: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+
+    --c-dinnerware: #1ABCFE;
+    --c-vessel: #A259FF;
+    --c-vessel-v2: #00A6A6;
+    --c-handle: #FF2AD4;
+    --c-castform: #C45C26;
+    --c-stackedmold: #D9A21B;
+
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+[data-mode="light"] {
+    --dk-page-bg: #ededed;
+    --dk-glass-bg: #fafafa;
+    --dk-surface: rgba(0, 0, 0, 0.04);
+    --dk-surface-hover: rgba(0, 0, 0, 0.08);
+    --dk-text-root: #000000;
+    --dk-text-label: rgba(0, 0, 0, 0.6);
+    --dk-text-tertiary: rgba(0, 0, 0, 0.38);
+    --dk-border: rgba(0, 0, 0, 0.1);
+    --dk-border-hover: rgba(0, 0, 0, 0.2);
+    --dk-focus-ring: rgba(0, 0, 0, 0.55);
+    --dk-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--dk-page-bg);
+    color: var(--dk-text-label);
+    font-family: var(--dk-font);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Faux dashboard behind the dialog ---------- */
+
+.faux-dash {
+    position: fixed;
+    inset: 0;
+    padding: 64px 32px 32px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-auto-rows: 180px;
+    gap: 16px;
+    filter: blur(3px);
+    pointer-events: none;
+}
+
+.faux-dash span {
+    border-radius: 12px;
+    background: var(--dk-surface);
+}
+
+.faux-dash::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: 48px;
+    border-bottom: 1px solid var(--dk-border);
+}
+
+.scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+[data-mode="light"] .scrim { background: rgba(0, 0, 0, 0.18); }
+
+/* ---------- Review bar (not part of the design) ---------- */
+
+.review-bar {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: 50;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px;
+    transform: translateX(-50%);
+    border: 1px solid var(--dk-border);
+    border-radius: 10px;
+    background: var(--dk-glass-bg);
+    box-shadow: var(--dk-shadow);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.review-bar a,
+.review-bar button {
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dk-text-label);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.review-bar a:hover,
+.review-bar button:hover { background: var(--dk-surface-hover); }
+
+.review-bar a[aria-current="page"] {
+    background: var(--dk-surface-hover);
+    color: var(--dk-text-root);
+}
+
+.review-bar hr {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    border: 0;
+    background: var(--dk-border);
+}
+
+/* ---------- Dialog frame ---------- */
+
+.stage {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 64px 16px 16px;
+}
+
+.tour {
+    position: relative;
+    width: min(880px, 100%);
+    height: min(580px, calc(100vh - 88px));
+    display: grid;
+    grid-template-rows: 1fr auto;
+    overflow: hidden;
+    border: 1px solid var(--dk-border);
+    border-radius: 18px;
+    background: var(--dk-glass-bg);
+    box-shadow: var(--dk-shadow);
+    color: var(--dk-text-label);
+}
+
+.tour-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 5;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--dk-radius);
+    background: transparent;
+    color: var(--dk-text-tertiary);
+    cursor: pointer;
+}
+
+.tour-close:hover { background: var(--dk-surface-hover); color: var(--dk-text-root); }
+.tour-close svg { width: 18px; height: 18px; }
+
+/* Footer: progress track + Back / Next */
+.tour-foot {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px 14px 24px;
+}
+
+.progress {
+    flex: 1;
+    display: flex;
+    gap: 4px;
+    max-width: 260px;
+    margin-right: auto;
+}
+
+.progress button {
+    position: relative;
+    flex: 1;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.progress button::before,
+.progress button::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 9px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--dk-border-hover);
+}
+
+.progress button::after {
+    background: var(--dk-text-root);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.5s var(--ease-out);
+}
+
+.progress button.done::after,
+.progress button.on::after { transform: scaleX(1); }
+
+.btn {
+    height: 34px;
+    min-width: 96px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--dk-radius);
+    background: var(--dk-surface);
+    color: var(--dk-text-label);
+    font: 500 13px var(--dk-font);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.btn:hover { background: var(--dk-surface-hover); color: var(--dk-text-root); }
+
+.btn-primary {
+    min-width: 140px;
+    background: var(--dk-text-root);
+    color: var(--dk-glass-bg);
+}
+
+.btn-primary:hover { background: var(--dk-text-root); color: var(--dk-glass-bg); opacity: 0.88; }
+
+:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--dk-focus-ring); }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.pc-app-icon { flex: none; }
+
+@media (max-width: 640px) {
+    .tour-foot { padding-left: 16px; }
+    .progress { max-width: 72px; }
+    .btn { min-width: 0; flex: 1; }
+    .btn-primary { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+</style>
+<style>
+    /* D · Transit map: each tool is a line in its own colour, and the tour is one ride along
+       them. The five steps are stations on a single wide map; moving on pans the map. Form lines
+       meet the handle and mold lines at an interchange, every line runs through the shared
+       generator layout, and each line ends at a project card. */
+
+    .transit {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .text {
+        position: relative;
+        height: 236px;
+        overflow: hidden;
+    }
+
+    .panel {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1.05fr);
+        gap: 24px;
+        padding: 28px 60px 0 28px;
+        transition: transform 0.9s cubic-bezier(0.6, 0, 0.2, 1), opacity 0.5s;
+    }
+
+    .panel.right { transform: translateX(30%); opacity: 0; }
+    .panel.left { transform: translateX(-30%); opacity: 0; }
+
+    .panel .num {
+        margin: -14px 0 0;
+        max-width: none;
+        font-family: var(--serif);
+        font-size: 120px;
+        font-weight: 200;
+        line-height: 1;
+        font-variant-numeric: lining-nums;
+        color: var(--dk-text-root);
+    }
+
+    .panel h2 {
+        margin: 0 0 10px;
+        font-family: var(--serif);
+        font-size: 30px;
+        font-weight: 500;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+        color: var(--dk-text-root);
+    }
+
+    .panel p {
+        margin: 0;
+        max-width: 34ch;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--dk-text-label);
+    }
+
+    .panel .note { margin-top: 10px; font-size: 12.5px; color: var(--dk-text-tertiary); }
+
+    .stops {
+        display: grid;
+        gap: 10px;
+        align-content: start;
+        margin: 4px 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .stops li {
+        display: grid;
+        grid-template-columns: 14px 1fr;
+        column-gap: 10px;
+    }
+
+    .stops i {
+        grid-row: span 2;
+        width: 12px;
+        height: 12px;
+        margin-top: 2px;
+        border: 3px solid var(--tool, var(--dk-text-root));
+        border-radius: 50%;
+        background: var(--dk-glass-bg);
+    }
+
+    .stops b { font-size: 13px; font-weight: 600; color: var(--dk-text-root); }
+    .stops span { font-size: 12px; line-height: 1.45; color: var(--dk-text-tertiary); }
+
+    .map {
+        position: relative;
+        min-height: 0;
+        border-top: 1px solid var(--dk-border);
+    }
+
+    .map svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        color: var(--dk-text-root);
+    }
+
+    .lane {
+        fill: none;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        transition: opacity 0.6s;
+    }
+
+    .lane.dim { opacity: 0.18; }
+    .stn { transition: opacity 0.6s; }
+    .stn.dim { opacity: 0.25; }
+    .stn-name { font: 600 12px var(--dk-font); fill: var(--dk-text-root); }
+    .stn-sub { font: 500 11px var(--dk-font); fill: var(--dk-text-tertiary); }
+    .tool-name { font: 500 12px var(--dk-font); }
+    .ring { fill: var(--dk-glass-bg); stroke: currentColor; stroke-width: 3; }
+    .pill { fill: var(--dk-glass-bg); stroke: currentColor; stroke-width: 3; }
+    .card { fill: var(--dk-surface-hover); stroke: var(--dk-border-hover); }
+    .card-text { font: 500 11px var(--dk-font); fill: var(--dk-text-label); }
+
+    @media (max-width: 720px) {
+        .panel { grid-template-columns: 1fr; gap: 8px; }
+        .num { display: none; }
+        .stops { display: none; }
+    }
+.no-js-note { position: fixed; z-index: 99; top: 16px; left: 50%; transform: translateX(-50%); margin: 0; padding: 12px 16px;
+    border-radius: 10px; background: #fff; color: #000; font: 14px/1.5 system-ui, sans-serif; max-width: 560px; }
+</style>
+</head>
+<body>
+<p class="no-js-note" id="noJsNote">This preview needs JavaScript. Open it from the dev server:
+    <a href="http://localhost:5179/design-explorations/intro-tour/">localhost:5179/design-explorations/intro-tour/</a>
+    (run <code>npm run dev -- --port 5179</code>), or open the file in Chrome.</p>
+<script>document.getElementById('noJsNote').remove();</script>
+<script>
+window.store = (() => { try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return localStorage; } catch { const m = {}; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); } }; } })();
+</script>
+<div class="stage">
+    <section class="tour" role="dialog" aria-modal="true" aria-labelledby="transitTitle">
+        <button class="tour-close" type="button" aria-label="Close the intro tour"></button>
+        <div class="transit">
+            <div class="text" id="text" aria-live="polite"></div>
+            <div class="map" aria-hidden="true">
+                <svg id="map" viewBox="0 0 800 300" preserveAspectRatio="xMinYMid meet">
+                    <g id="lanes"></g>
+                    <g id="stations"></g>
+                </svg>
+            </div>
+        </div>
+    </section>
+</div>
+
+<script>
+// Copy of the line icons from scripts/dashboard/appIcons.js, as a classic script so the
+// explorations open straight from disk (file://) as well as from the dev server.
+(function () {
+const APP_COLORS = {
+    dinnerware: {
+        base: '#1ABCFE',
+        light: '#B7F1FF',
+        mid: '#159FD6',
+        dark: '#0B6FA2'
+    },
+    handle: {
+        base: '#FF2AD4',
+        light: '#FFD1F4',
+        mid: '#D70FB4',
+        dark: '#A8007F'
+    },
+    vessel: {
+        base: '#A259FF',
+        light: '#E6D6FF',
+        mid: '#7B3FE4',
+        dark: '#5B2FA8'
+    },
+    'vessel-v2': {
+        base: '#00A6A6',
+        light: '#C9F7F5',
+        mid: '#0E8F91',
+        dark: '#06686B'
+    },
+    'vessel-v3': {
+        base: '#009B8A',
+        light: '#C4F5EC',
+        mid: '#0D847A',
+        dark: '#065C54'
+    },
+    castform: {
+        base: '#C45C26',
+        light: '#FFE0C2',
+        mid: '#A84D1F',
+        dark: '#6F2D10'
+    },
+    stackedmold: {
+        base: '#D9A21B',
+        light: '#FFF0C2',
+        mid: '#B8860B',
+        dark: '#7A5806'
+    }
+};
+function svg(size, body, extraAttrs = '') {
+    return `
+        <svg width="${size}" height="${size}" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" ${extraAttrs}>
+            ${body}
+        </svg>
+    `;
+}
+function lineIcon(appType, size) {
+    const color = APP_COLORS[appType].base;
+    const common = 'stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round"';
+    const soft = 'opacity="0.62"';
+    const dot = 'fill="currentColor" stroke="none"';
+    const attrs = `class="pc-app-icon pc-app-icon-line" style="color: ${color};"`;
+
+    if (appType === 'handle') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M13.5 14.8c0-2.4 2-4.4 4.4-4.4h9.2c2.4 0 4.4 2 4.4 4.4v17.6c0 3.3-2.7 6-6 6h-6c-3.3 0-6-2.7-6-6V14.8z"/>
+                <path d="M31.5 18h3.3c4.9 0 8.1 3.2 8.1 8s-3.2 8-8.1 8h-3.3"/>
+                <path d="M31.5 22.6h3c2.2 0 3.6 1.4 3.6 3.4s-1.4 3.4-3.6 3.4h-3"/>
+                <path d="M17.4 16.5h10.2" ${soft}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'vessel') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M18.6 10.8h10.8"/>
+                <path d="M18.6 10.8c0 3.1 2.1 5.2 2.1 8c0 1.6-0.8 3-2.4 4.4c-2.8 2.4-4.3 5.5-4.3 9.6v1.5c0 2.7 2.2 4.9 4.9 4.9h10.2c2.7 0 4.9-2.2 4.9-4.9v-1.5c0-4.1-1.5-7.2-4.3-9.6c-1.6-1.4-2.4-2.8-2.4-4.4c0-2.8 2.1-4.9 2.1-8"/>
+                <path d="M18.2 24.7h11.6" ${soft}/>
+                <path d="M16.2 32.2h15.6" ${soft}/>
+                <path d="M20.7 15.8c2.1 0.9 4.5 0.9 6.6 0" ${soft}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'vessel-v2' || appType === 'vessel-v3') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M10.6 39.5V8.5" stroke-dasharray="3 4" ${soft}/>
+                <path d="M10.6 39.5c5.4-1 7.4-4.4 6.2-8.6c-1.3-4.5 2.6-9.7 12-13.5"/>
+                <circle cx="10.6" cy="39.5" r="2.2" ${dot}/>
+                <circle cx="16.8" cy="30.9" r="2.2" ${dot}/>
+                <circle cx="28.8" cy="17.4" r="2.2" ${dot}/>
+                <path d="M33.8 7.3l7.4 7.4l-7.6 7.6l-7.4-7.4z"/>
+                <path d="M28.9 20.1l-2.7 6l6-2.7"/>
+                <path d="M31.2 12.4l7.2 7.2" ${soft}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'stackedmold') {
+        // Stacked plaster cylinder: footer, rings and collar with a cavity
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M10 10.5h28v28H10z"/>
+                <path d="M10 17.5h28M10 26h28M10 33h28"/>
+                <path d="M19.5 10.5v7c0 2.6-3 5.5-3 9.2c0 3.4 2.2 5.4 3.6 6.3M28.5 10.5v7c0 2.6 3 5.5 3 9.2c0 3.4-2.2 5.4-3.6 6.3" ${soft}/>
+                <circle cx="13.6" cy="17.5" r="1.6" ${dot}/>
+                <circle cx="34.4" cy="26" r="1.6" ${dot}/>
+                <circle cx="13.6" cy="33" r="1.6" ${dot}/>
+            </g>
+        `, attrs);
+    }
+
+    if (appType === 'castform') {
+        return svg(size, `
+            <g fill="none" ${common}>
+                <path d="M9.4 17c0-2 1.6-3.6 3.6-3.6h6.3v21.2H13c-2 0-3.6-1.6-3.6-3.6V17z"/>
+                <path d="M28.7 13.4H35c2 0 3.6 1.6 3.6 3.6v14c0 2-1.6 3.6-3.6 3.6h-6.3V13.4z"/>
+                <path d="M19.3 13.4h9.4"/>
+                <path d="M19.3 34.6h9.4"/>
+                <ellipse cx="24" cy="38" rx="11.2" ry="4"/>
+                <ellipse cx="24" cy="38" rx="6.3" ry="2.1" ${soft}/>
+                <circle cx="19.3" cy="22" r="1.7" ${dot}/>
+                <circle cx="28.7" cy="22" r="1.7" ${dot}/>
+                <circle cx="19.3" cy="29" r="1.7" ${dot}/>
+                <circle cx="28.7" cy="29" r="1.7" ${dot}/>
+            </g>
+        `, attrs);
+    }
+
+    return svg(size, `
+        <g fill="none" ${common}>
+            <path d="M8.6 30.1c0 4.1 6.9 7.4 15.4 7.4s15.4-3.3 15.4-7.4"/>
+            <ellipse cx="24" cy="30.1" rx="15.4" ry="6.7"/>
+            <ellipse cx="24" cy="30.1" rx="8.2" ry="3.2" ${soft}/>
+            <path d="M16.5 16.9c0 3.4 3.4 6.1 7.5 6.1s7.5-2.7 7.5-6.1"/>
+            <path d="M16.5 16.9c0-3.1 3.4-5.6 7.5-5.6s7.5 2.5 7.5 5.6"/>
+            <path d="M16.5 16.9v4.1c0 3.4 3.4 6.1 7.5 6.1s7.5-2.7 7.5-6.1v-4.1"/>
+            <path d="M35.6 22.1h2.5c2.5 0 4.4 1.8 4.4 4s-1.9 4-4.4 4h-2.3" ${soft}/>
+        </g>
+    `, attrs);
+}
+window.PCIcons = { lineIcon };
+})();
+</script>
+<script>
+// Intro tour explorations: shared copy, icons, review chrome and the step controller.
+// Classic script (no modules) so the pages also open straight from disk. Load icons.js first.
+(function () {
+
+const TOOLS = {
+    dinnerware: { name: 'Dinnerware Set', color: '#1ABCFE', text: 'Plates, bowls, mugs, tumblers and saucers that share one style, with per-item overrides.' },
+    vessel: { name: 'Vessel', color: '#A259FF', text: 'A vessel built section by section, from lip and neck down to waist and foot.' },
+    'vessel-v2': { name: 'Bezier Vessel', color: '#00A6A6', text: 'Draw a profile with pen points and bezier handles, and it revolves into the form.' },
+    handle: { name: 'Mug Handle', color: '#FF2AD4', text: 'A handle fitted to a Dinnerware mug or a Bezier Vessel, ready to join to the body.' },
+    castform: { name: 'Cast Form', color: '#C45C26', text: 'A four-part slip-casting mold with registration keys and a slip well.' },
+    stackedmold: { name: 'Stacked Mold', color: '#D9A21B', text: 'PLA casting units you pour plaster into. The plaster pieces stack into one cylindrical mold.' }
+};
+
+const FORM_TOOLS = ['dinnerware', 'vessel', 'vessel-v2'];
+const BUILD_TOOLS = ['handle', 'castform', 'stackedmold'];
+
+const FEATURES = {
+    dials: { name: 'Dials on the right', text: 'Drag a dial or type a value. The preview updates as you go, and your work saves automatically.' },
+    dock: { name: 'View dock, lower left', text: 'Click a face of the cube to snap the view, or drag it to orbit. Expand it for view options and light or dark appearance.' },
+    file: { name: 'File menu, top right', text: 'Save the project, export STL files for printing, or save a project file to keep or share.' },
+    cards: { name: 'Project cards', text: 'Click a card to open it. Hover for more: duplicate it, send a form to Cast Form or Stacked Mold, or delete it.' },
+    import: { name: 'Import', text: 'Bring in a project file with the Import button, or drop it anywhere on this page.' },
+    device: { name: 'Saved on this device', text: 'Projects live in this browser. Save project files from a tool’s File menu to back them up or move them to another computer.' }
+};
+
+const STEPS = [
+    { key: 'welcome', title: 'Welcome to Playground Ceramics', short: 'Welcome',
+      lede: 'Design ceramic forms with parametric dials, then export watertight STL files for FDM printing. Molds for slip casting come from the same forms.',
+      note: 'Everything runs in your browser. There is no account, and projects are saved on this device.' },
+    { key: 'forms', title: 'Start with a form', short: 'Forms',
+      lede: 'Three tools make the ceramic pieces themselves.', tools: FORM_TOOLS },
+    { key: 'build', title: 'Add handles and molds', short: 'Handles & molds',
+      lede: 'These tools build on a form you have already made, or on an STL or OBJ file.', tools: BUILD_TOOLS },
+    { key: 'inside', title: 'Inside a generator', short: 'Generators',
+      lede: 'Every tool is laid out the same way.', features: ['dials', 'dock', 'file'] },
+    { key: 'projects', title: 'Your projects', short: 'Projects',
+      lede: 'This dashboard is home base for everything you make.', features: ['cards', 'import', 'device'] }
+];
+
+const icon = (app, size = 28) => window.PCIcons.lineIcon(app, size);
+
+const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const OPTIONS = [
+    ['a-specimen.html', 'A · Specimen'],
+    ['b-wheel.html', 'B · Wheel'],
+    ['c-one-line.html', 'C · One line'],
+    ['d-transit.html', 'D · Transit map']
+];
+
+/** Faux dashboard, scrim and the review bar that switches options and mode. */
+function mountReviewChrome() {
+    const mode = store.getItem('pc_tour_explore_mode') || 'dark';
+    document.documentElement.dataset.mode = mode;
+
+    const dash = document.createElement('div');
+    dash.className = 'faux-dash';
+    dash.innerHTML = '<span></span>'.repeat(12);
+    const scrim = document.createElement('div');
+    scrim.className = 'scrim';
+    document.body.prepend(dash, scrim);
+
+    const here = location.pathname.split('/').pop();
+    const bar = document.createElement('nav');
+    bar.className = 'review-bar';
+    bar.setAttribute('aria-label', 'Review options');
+    bar.innerHTML = `
+        <a href="./">Overview</a><hr>
+        ${OPTIONS.map(([href, label]) => `<a href="${href}" ${href === here ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
+        <hr><button type="button" data-act="mode">${mode === 'dark' ? 'Light' : 'Dark'}</button>
+        <button type="button" data-act="replay">Replay</button>`;
+    document.body.append(bar);
+    bar.addEventListener('click', (event) => {
+        const act = event.target.closest('[data-act]')?.dataset.act;
+        if (act === 'mode') {
+            const next = document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark';
+            store.setItem('pc_tour_explore_mode', next);
+            document.documentElement.dataset.mode = next;
+            event.target.textContent = next === 'dark' ? 'Light' : 'Dark';
+        } else if (act === 'replay') {
+            location.reload();
+        }
+    });
+}
+
+const CLOSE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>';
+
+/** Footer markup shared by every option. */
+const footerHtml = () => `
+    <div class="tour-foot">
+        <div class="progress" role="tablist" aria-label="Tour steps">
+            ${STEPS.map((s, i) => `<button type="button" role="tab" data-step="${i}" aria-label="Step ${i + 1}: ${s.title}"></button>`).join('')}
+        </div>
+        <button class="btn" type="button" data-nav="back">Skip</button>
+        <button class="btn btn-primary" type="button" data-nav="next">Next</button>
+    </div>`;
+
+/**
+ * Wire Back / Next / progress / arrow keys. Calls onChange(step, prev) after each move.
+ * Returns { go, get step }.
+ */
+function createStepper(root, onChange) {
+    let step = 0;
+    const back = root.querySelector('[data-nav="back"]');
+    const next = root.querySelector('[data-nav="next"]');
+    const bars = [...root.querySelectorAll('.progress [data-step]')];
+
+    function paint() {
+        back.textContent = step === 0 ? 'Skip' : 'Back';
+        next.textContent = step === STEPS.length - 1 ? 'Create a project' : 'Next';
+        bars.forEach((b, i) => {
+            b.classList.toggle('on', i === step);
+            b.classList.toggle('done', i < step);
+            b.setAttribute('aria-selected', String(i === step));
+        });
+    }
+
+    function go(i) {
+        const target = Math.max(0, Math.min(STEPS.length - 1, i));
+        if (target === step) return;
+        const prev = step;
+        step = target;
+        paint();
+        onChange(step, prev);
+    }
+
+    back.addEventListener('click', () => (step === 0 ? location.reload() : go(step - 1)));
+    // Last step: open the dashboard's project selector (dashboard.html?new=1)
+    next.addEventListener('click', () => {
+        if (step < STEPS.length - 1) return go(step + 1);
+        try { localStorage.setItem('pc_intro_tour_seen_v1', '1'); } catch { /* snapshot */ }
+        location.href = new URL('../../dashboard.html?new=1', location.href).href;
+    });
+    root.querySelector('.progress').addEventListener('click', (event) => {
+        const bar = event.target.closest('[data-step]');
+        if (bar) go(Number(bar.dataset.step));
+    });
+    root.querySelector('.tour-close')?.addEventListener('click', () => location.reload());
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowRight') go(step + 1);
+        else if (event.key === 'ArrowLeft') go(step - 1);
+    });
+
+    paint();
+    onChange(step, -1);
+    next.focus();
+    return { go, get step() { return step; } };
+}
+
+/** Tiny tween helper: animates t 0→1 with an ease and calls update(t). Returns cancel(). */
+function tween(duration, update, ease = (t) => 1 - Math.pow(1 - t, 3)) {
+    if (prefersReducedMotion()) { update(1); return () => {}; }
+    const start = performance.now();
+    let raf = 0;
+    const frame = (now) => {
+        const t = Math.min(1, (now - start) / duration);
+        update(ease(t));
+        if (t < 1) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+}
+
+const lerp = (a, b, t) => a + (b - a) * t;
+
+window.TourKit = { TOOLS, FORM_TOOLS, BUILD_TOOLS, FEATURES, STEPS, icon, prefersReducedMotion, mountReviewChrome, CLOSE_SVG, footerHtml, createStepper, tween, lerp };
+})();
+</script>
+<script>
+    const { STEPS, TOOLS, FEATURES, icon, mountReviewChrome, footerHtml, createStepper, CLOSE_SVG, tween, lerp } = window.TourKit;
+
+    mountReviewChrome();
+    const tour = document.querySelector('.tour');
+    tour.querySelector('.tour-close').innerHTML = CLOSE_SVG;
+    tour.insertAdjacentHTML('beforeend', footerHtml());
+
+    const $ = (id) => document.getElementById(id);
+    const APPS = Object.keys(TOOLS);
+    const W = 800;
+    const laneY = (k) => 62 + k * 34;
+    const bundleY = (k) => 147 + (k - 2.5) * 8;
+
+    // Station x positions on the map, one per step
+    const STN = [430, 1200, 2000, 2800, 3560];
+    const CAMERA = STN.map((x, i) => (i === 0 ? 0 : x - 400));
+
+    // Each lane: runs flat, then 45° into the bundle before the generator, back out after it,
+    // and ends at its own project card
+    function lanePoints(k) {
+        const y = laneY(k), b = bundleY(k), dy = Math.abs(y - b);
+        const inX = 2560, outX = 3060;
+        return [[STN[0], y], [inX, y], [inX + dy, b], [outX, b], [outX + dy, y], [STN[4] - 24, y]];
+    }
+
+    $('lanes').innerHTML = APPS.map((app, k) =>
+        `<polyline class="lane" data-k="${k}" stroke="${TOOLS[app].color}" points="${lanePoints(k).map((p) => p.join(',')).join(' ')}"/>`).join('');
+
+    // ---------- Stations ----------
+    const ico = (app, x, y, size = 22) => `<g transform="translate(${x - size / 2} ${y - size / 2})" style="color:${TOOLS[app].color}">${icon(app, size)}</g>`;
+    const ring = (x, y, color) => `<circle class="ring" cx="${x}" cy="${y}" r="7" style="color:${color}"/>`;
+
+    const st = [];
+    // 0 · Start: every line begins, labelled with its tool
+    st.push(`<g class="stn" data-s="0">
+        ${APPS.map((app, k) => `${ring(STN[0], laneY(k), TOOLS[app].color)}
+            <text class="tool-name" x="${STN[0] - 16}" y="${laneY(k) + 4}" text-anchor="end" fill="${TOOLS[app].color}">${TOOLS[app].name}</text>`).join('')}
+    </g>`);
+    // 1 · Forms: stations on the three form lines
+    st.push(`<g class="stn" data-s="1">
+        <text class="stn-name" x="${STN[1]}" y="30" text-anchor="middle">Make a form</text>
+        ${[0, 1, 2].map((k) => `<circle class="ring" cx="${STN[1]}" cy="${laneY(k)}" r="13" style="color:${TOOLS[APPS[k]].color}"/>${ico(APPS[k], STN[1], laneY(k), 18)}`).join('')}
+    </g>`);
+    // 2 · Interchange: one pill joins every line, so a form can ride on to a handle or a mold
+    st.push(`<g class="stn" data-s="2">
+        <text class="stn-name" x="${STN[2]}" y="30" text-anchor="middle">Interchange</text>
+        <rect class="pill" x="${STN[2] - 14}" y="${laneY(0) - 14}" width="28" height="${laneY(5) - laneY(0) + 28}" rx="14"/>
+        ${APPS.map((app, k) => `<circle cx="${STN[2]}" cy="${laneY(k)}" r="4" fill="${TOOLS[app].color}"/>`).join('')}
+        ${[3, 4, 5].map((k) => `<text class="tool-name" x="${STN[2] + 26}" y="${laneY(k) - 9}" fill="${TOOLS[APPS[k]].color}">${TOOLS[APPS[k]].name}</text>`).join('')}
+        <text class="stn-sub" x="${STN[2] - 26}" y="${laneY(2) + 21}" text-anchor="end">Send a form on</text>
+    </g>`);
+    // 3 · Generator: all lines run through one shared layout
+    const gx = STN[3], gy = 147;
+    st.push(`<g class="stn" data-s="3">
+        <text class="stn-name" x="${gx}" y="30" text-anchor="middle">Every generator</text>
+        <rect class="pill" x="${gx - 150}" y="${gy - 44}" width="300" height="88" rx="14" style="color:var(--dk-border-hover);stroke-width:1.5"/>
+        <rect x="${gx + 70}" y="${gy - 34}" width="70" height="68" rx="6" fill="var(--dk-surface-hover)"/>
+        ${[0, 1, 2].map((i) => `<line x1="${gx + 78}" x2="${gx + 132}" y1="${gy - 18 + i * 18}" y2="${gy - 18 + i * 18}" stroke="currentColor" stroke-opacity=".3" stroke-width="2"/>
+            <circle cx="${gx + 92 + i * 14}" cy="${gy - 18 + i * 18}" r="4" fill="currentColor"/>`).join('')}
+        <rect x="${gx + 98}" y="${gy - 41}" width="42" height="0" />
+        <path d="M${gx - 128} ${gy + 26}l9 5v10l-9 5l-9-5v-10z" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-width="1.5"/>
+        <text class="stn-sub" x="${gx - 100}" y="${gy + 74}" text-anchor="middle">View dock</text>
+        <text class="stn-sub" x="${gx + 105}" y="${gy + 60}" text-anchor="middle">Dials</text>
+        <text class="stn-sub" x="${gx + 105}" y="${gy - 52}" text-anchor="middle">File</text>
+    </g>`);
+    // 4 · Projects: each line ends at a card
+    st.push(`<g class="stn" data-s="4">
+        <text class="stn-name" x="${STN[4] + 80}" y="30" text-anchor="middle">Your projects</text>
+        ${APPS.map((app, k) => `<rect class="card" x="${STN[4] - 24}" y="${laneY(k) - 14}" width="180" height="28" rx="7"/>
+            ${ico(app, STN[4] - 6, laneY(k), 18)}
+            <text class="card-text" x="${STN[4] + 10}" y="${laneY(k) + 4}">${TOOLS[app].name} project</text>`).join('')}
+    </g>`);
+    $('stations').innerHTML = st.join('');
+
+    // Which lines are lit at each step
+    const LIT = [[0, 1, 2, 3, 4, 5], [0, 1, 2], [3, 4, 5, 0, 1, 2], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]];
+
+    // ---------- Camera ----------
+    const svg = $('map');
+    let camX = 0;
+    let cancelCam = () => {};
+    function panTo(x) {
+        cancelCam();
+        const from = camX;
+        cancelCam = tween(1100, (t) => {
+            camX = lerp(from, x, t);
+            svg.setAttribute('viewBox', `${camX} 0 ${W} 300`);
+        }, (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2));
+    }
+
+    // ---------- Copy ----------
+    const GLYPH_COLORS = {};
+    function panelHtml(s, i) {
+        const stops = s.key === 'welcome'
+            ? `<ul class="stops">${['Make a form', 'Add a handle or a mold', 'Shape it with dials', 'Keep it as a project'].map((t, n) =>
+                `<li><i></i><b>${t}</b><span>${['Dinnerware, Vessel or Bezier Vessel', 'Mug Handle, Cast Form, Stacked Mold', 'The same layout in every tool', 'Saved in this browser'][n]}</span></li>`).join('')}</ul>`
+            : `<ul class="stops">${(s.tools || s.features).map((k) => s.tools
+                ? `<li style="--tool:${TOOLS[k].color}"><i></i><b>${TOOLS[k].name}</b><span>${TOOLS[k].text}</span></li>`
+                : `<li><i></i><b>${FEATURES[k].name}</b><span>${FEATURES[k].text}</span></li>`).join('')}</ul>`;
+        return `<p class="num" aria-hidden="true">${i + 1}</p>
+            <div><h2 id="transitTitle">${s.title}</h2><p>${s.lede}</p>${s.note ? `<p class="note">${s.note}</p>` : ''}</div>
+            ${stops}`;
+    }
+
+    const text = $('text');
+    function render(step, prev) {
+        panTo(CAMERA[step]);
+        document.querySelectorAll('.lane').forEach((l) => l.classList.toggle('dim', !LIT[step].includes(Number(l.dataset.k))));
+        document.querySelectorAll('.stn').forEach((s) => s.classList.toggle('dim', Number(s.dataset.s) !== step));
+
+        const dir = step > prev ? 1 : -1;
+        const old = text.querySelector('.panel:not(.leaving)');
+        const panel = document.createElement('div');
+        panel.className = `panel ${prev < 0 ? '' : dir > 0 ? 'right' : 'left'}`;
+        panel.innerHTML = panelHtml(STEPS[step], step);
+        text.append(panel);
+        panel.offsetWidth;
+        panel.classList.remove('right', 'left');
+        if (old) {
+            old.removeAttribute('id');
+            old.querySelector('h2')?.removeAttribute('id');
+            old.classList.add('leaving', dir > 0 ? 'left' : 'right');
+            setTimeout(() => old.remove(), 900);
+        }
+    }
+
+    createStepper(tour, render);
+</script>
+</body>
+</html>

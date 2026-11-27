@@ -6,7 +6,9 @@ import { createServer } from 'vite';
 
 const pass = (msg) => console.log(`[PASS] ${msg}`);
 const server = await createServer({ configFile: false, logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, open: false } });
+    optimizeDeps: { include: ['react', 'react-dom/client', 'react/jsx-runtime'] },
+    server: { host: '127.0.0.1', port: 0, open: false,
+        watch: { ignored: ['**/output/**', '**/.agents/**', '**/.claude/**', '**/.playwright-cli/**'] } } });
 let browser;
 try {
     await server.listen();
@@ -21,6 +23,8 @@ try {
     await page.goto(`${base}/dashboard.html`);
     const tour = page.locator('#introTourModal');
     await tour.waitFor({ state: 'visible' });
+    await page.locator('.ceramics-demo .ss-stage').waitFor();
+    const stage = await page.locator('.ceramics-demo .ss-stage').elementHandle();
     const title = () => page.locator('#tourTitle').textContent();
     assert.equal(await title(), 'Welcome to Playground Ceramics');
     assert.equal(await page.locator('#tourBack').textContent(), 'Skip');
@@ -42,10 +46,22 @@ try {
     assert.deepEqual(forms, ['Dinnerware Set', 'Vessel', 'Bezier Vessel']);
     pass('five steps, Next/Back, arrow keys and dots; the form step lists Bezier Vessel');
 
+    // Navigation retains the stage; an interrupted drag cannot update a new step.
+    assert.equal(await stage.evaluate(el => el === document.querySelector('.ceramics-demo .ss-stage')), true);
+    await page.locator('.tour-dot').nth(3).click();
+    await page.waitForFunction(() => document.querySelector('.ss-stage')?.dataset.mark === 'reshape');
+    await page.locator('.tour-dot').nth(2).click();
+    await page.locator('.tour-dot').nth(4).click();
+    await page.waitForFunction(() => document.querySelector('.ceramics-picture')?.dataset.step === '4');
+    await page.waitForFunction(() => document.querySelector('.demo-project-card')?.dataset.saved === 'true');
+    assert.equal(await stage.evaluate(el => el === document.querySelector('.ceramics-demo .ss-stage')), true);
+    pass('rapid changes interrupt the demo safely and retain the stage');
+
     // The last step hands off to the New Project chooser
     await page.locator('.tour-dot').nth(4).click();
     await page.locator('#tourNext').click();
     await tour.waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('.ceramics-demo').count(), 0, 'closing unmounts the animation runtime');
     await page.locator('#appSelectModal').waitFor({ state: 'visible' });
     const apps = await page.locator('#appSelectModal .app-select-title').allTextContents();
     assert.ok(apps.includes('Bezier Vessel'), 'Bezier Vessel offered');
@@ -80,6 +96,23 @@ try {
     assert.notEqual(bg, 'rgb(33, 33, 33)', 'light mode dialog background');
     await page.keyboard.press('Escape');
     pass(`tour follows light mode (${bg})`);
+
+    // A fresh phone visit uses its own layout, and reduced motion shows the payoff.
+    const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    const phonePage = await phone.newPage();
+    phonePage.on('pageerror', error => errors.push(error.message));
+    await phonePage.goto(`${base}/dashboard.html`);
+    await phonePage.waitForFunction(() => document.querySelector('.ceramics-demo .ss-stage')?.dataset.layout === 'compact');
+    await phonePage.locator('.tour-dot').nth(3).click();
+    assert.equal(await phonePage.locator('.demo-number').textContent(), '68%');
+    await phonePage.locator('.tour-dot').nth(4).click();
+    assert.equal(await phonePage.locator('.demo-project-card').first().getAttribute('data-saved'), 'true');
+    const action = await phonePage.locator('#tourNext').boundingBox();
+    assert.ok(action.x >= 0 && action.x + action.width <= 390 && action.y + action.height <= 844, 'phone CTA stays in view');
+    await phonePage.keyboard.press('Escape');
+    assert.equal(await phonePage.locator('.ceramics-demo').count(), 0);
+    await phone.close();
+    pass('compact layout, complete reduced-motion posters, visible phone CTA and cleanup');
 
     // Vessel V3 is retired: its page sends you back to the dashboard
     await page.goto(`${base}/vessel-v3-generator/index.html`);

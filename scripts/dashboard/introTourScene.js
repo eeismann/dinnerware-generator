@@ -21,6 +21,16 @@ export const TOOL_INFO = {
     stackedmold: { name: 'Stacked Mold', color: '#D9A21B' }
 };
 
+// The product demos share the tour's actual revolved profile geometry.
+// No animation loop is started when these static SVG paths are requested.
+export function tourFormMarkup(shape = 'mug', belly = 0, mold = false) {
+    const pts = shape === 'mug' ? mix(SHAPES.mug, SHAPES.mugB, belly) : SHAPES[shape];
+    const F = formPaths(pts);
+    const handle = shape === 'mug' ? handlePaths(F.S, F.h) : null;
+    return `<g class="demo-pot">${handle ? `<path class="demo-handle" fill-rule="evenodd" d="${handle.outer}Z${handle.inner}Z"/>` : ''}${formSvg(F)}</g>`
+        + (mold ? `<g class="demo-mold">${pieces(castPaths(F.S, F.h, 44))}</g>` : '');
+}
+
 const CX = 400, B = 262; // axis x and base y in the 800 × 330 drawing
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
